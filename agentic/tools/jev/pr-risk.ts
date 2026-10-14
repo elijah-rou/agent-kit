@@ -1,11 +1,11 @@
 // PR risk inside the ship mode: a PR whose P(one-way door) is above HOLD_ABOVE waits for the user.
 // It only adds caution; ship never lands anything because Jev said so. The question, the state
-// layout, the threshold, and JEV_MODEL were calibrated together (agentic evals/jev-risk, 2026-10-07 on
-// jev-1.13.0, rechecked 2026-10-14 on jev-1.14.0): changing any of them means recalibrating. Only public repositories are classified.
+// layout, the threshold, and the answering model were calibrated together (agentic evals/jev-risk:
+// jev-1.13.0 on 2026-10-07, jev-1.14.0 on 2026-10-14): changing any of them means recalibrating. Only public repositories are classified.
 
 import { askJev, isProbability, type Unavailable } from "./egress.ts";
 
-/** A PR scoring above this waits for the user. jev-1.14.0: 74 of 82 one-way doors held, 32 of 99 safe PRs held (jev-1.13.0: 73, 32). */
+/** A PR scoring above this waits for the user. jev-1.14.0: 74 of 82 one-way doors held, 32 of 99 safe PRs held */
 export const HOLD_ABOVE = 0.3;
 
 export const PR_RISK_INSTRUCTIONS =

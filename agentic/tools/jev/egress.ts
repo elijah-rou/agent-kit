@@ -10,7 +10,8 @@ import { dirname, join, resolve } from "node:path";
 import { parseAnswers, QUESTIONS, type Classify, type ClassifyFailure, type Sendable } from "./route.ts";
 
 export const JEV_ENDPOINT = "https://api.typesafe.ai/v1/systemone";
-export const JEV_MODEL = "jev-latest";
+/** Pinned, not jev-latest: the PR-risk threshold holds only for the model it was measured on. */
+export const JEV_MODEL = "jev-1.14.0";
 
 /** Every request opts into TypeSafe's longer context window. On six capped PR-risk states (2026-10-14) it flipped no hold across HOLD_ABOVE; the largest shift was +0.06, toward holding. */
 function jevHeaders(key: string): Record<string, string> {

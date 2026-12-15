@@ -7,6 +7,16 @@ description: Verify a behavior change, bug fix, integration or pull request. Rep
 
 Choose evidence for the claim, not a fixed ceremony. Global and repository instructions own authorization and completion policy; this skill explains how to exercise the affected boundary.
 
+## Check the agreement
+
+For work shaped by several turns, recover the requested outcome from the conversation before editing. Use the latest decision on each point, retaining earlier requirements that still apply. A recommendation, research finding or implementation preference does not become a requirement by appearing in a summary. Resolve routine details yourself. Surface a material departure before relying on it.
+
+Translate each commitment into something observable, including what must disappear and what must keep working. Keep these checks in the existing plan or working context. No separate document, mode or approval round is needed.
+
+Before publishing or claiming completion, inspect what the recipient will actually receive. For a PR, compare the complete branch against its target base, including earlier commits, shipped files, discovery paths and installation instructions. For each commitment, identify evidence that would distinguish success from a plausible partial implementation. Fix discrepancies and rerun affected checks. Report any remaining gap or untested assumption alongside the result.
+
+For example, disabling a retired extension can satisfy “do not load it.” For “remove it from the product,” also inspect the distributed files, registration code and upgrade instructions. Check that unrelated integrations still work.
+
 ## Select the boundary
 
 Identify the intended outcome, changed workspace, affected runtime surfaces, risks, and required repository checks. Use the strongest necessary practical boundary:

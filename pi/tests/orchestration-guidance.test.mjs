@@ -20,12 +20,21 @@ test("Pi exports verification without a specialist or routing layer", async () =
         assert.ok(pi.extensions.includes("./pi/extensions/" + name + ".ts"));
 });
 
+test("the shipped tree and install guide agree with the single-agent manifest", async () => {
+    // A clean manifest once hid 15 role files and instructions to install them.
+    const retired = ["agents", "../codex/agents", "extensions/role-guidance.ts",
+        "extensions/task-class.ts", "extensions/workflows.ts", "WORKTREE_STREAMS.md"];
+    for (const path of retired) {
+        await assert.rejects(stat(new URL(path, piRoot)), {code: "ENOENT"}, path);
+    }
+    const guide = await readPiFile("../README.md");
+    assert.doesNotMatch(guide, /(?:codex|pi)\/agents\/|pi\.subagents\.agents|role-guidance/);
+    assert.match(guide, /skills\/verification/);
+});
+
 test("both profiles stay single-agent and retain scope, verification and stop boundaries", async () => {
     const policy = await readPiFile("AGENTS.md");
     assert.equal(policy, await readPiFile("../codex/AGENTS.md"));
-    for (const dir of ["agents", "../codex/agents"]) {
-        await assert.rejects(stat(new URL(dir, piRoot)), {code: "ENOENT"});
-    }
     for (const phrase of ["single agent", "Never require a workflow name", "Work locally by default",
         "On stop", "Never weaken a test", "verify ready", "Bind the merge", "countersignature"]) {
         assert.ok(policy.includes(phrase), phrase);

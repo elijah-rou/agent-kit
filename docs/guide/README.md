@@ -11,6 +11,14 @@ Describe the result you want. Specify a target if several are plausible. The age
 | Land PR 65 when verified | Check that exact PR through completion. Leave speculative designs and other repositories alone. Report missing independent evidence. |
 | Stop | Stop active waits and retries. State what already changed and what is still pending. |
 
+## When a discussion becomes a change
+
+Suppose an earlier prototype had specialist roles. You decide to remove them from two runtimes, preserve a third runtime and keep verification. Later you ask for a PR. That last request changes how the work is delivered. It does not replace the earlier decisions.
+
+The agent should inspect the entire proposed change, check that the two runtimes no longer ship or register the roles, read the install instructions and confirm verification still loads. Keeping unused role files for rollback would change the outcome. Git history already preserves the prototype.
+
+If you only asked to disable the roles by default, the same checks should protect their availability for explicit use. A suggestion to explore a new scheduler would stay outside either change.
+
 ## Setup
 
 Use [codex/AGENTS.md](../../codex/AGENTS.md) in the Codex home and expose only [verification](../../skills/verification) as a shared skill. Pi loads its copy of the instructions and the package manifest. Repository procedures supply local commands. No specialist package or prompt classifier is needed.

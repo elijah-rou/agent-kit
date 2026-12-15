@@ -36,6 +36,9 @@ describe("the prompt hook delivers advice only", () => {
 		];
 		for (const [prompt, answer] of cases) {
 			const { answer: stdout, record } = await promptHook(event(prompt), deps(answer));
+			const codex = await promptHook(event(prompt), deps(answer), "codex");
+			expect(codex.record.runtime).toBe("codex");
+			expect(codex.answer).toBe(stdout);
 			expect(record.noted).toBe(true);
 			const output = JSON.parse(stdout!) as Record<string, unknown>;
 			expect(Object.keys(output)).toEqual(["hookSpecificOutput"]);
@@ -118,7 +121,7 @@ describe("jev task-class", () => {
 	afterEach(() => quiet.forEach((spy) => spy.mockRestore()));
 
 	test("text starting with a dash is a usage error and is never sent", async () => {
-		for (const args of [["--codex-hook"], ["-x", ...TASK.split(" ")], ["  --unknown"]]) {
+		for (const args of [["--unknown-hook"], ["-x", ...TASK.split(" ")], ["  --unknown"]]) {
 			const { deps, sent } = harness();
 			expect(await main(["task-class", ...args], deps)).toBe(2);
 			expect(sent).toEqual([]);

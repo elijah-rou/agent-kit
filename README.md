@@ -51,3 +51,12 @@ with Bun, the runtime the kit runs on. An install picks up a change once it upda
 
 Repository-authored files are MIT licensed. Adapted skills keep their upstream licenses; see
 [skills/README.md](skills/README.md).
+
+## Codex
+
+Link `codex/AGENTS.md` and each `codex/agents/*.toml` into the corresponding paths under
+`$CODEX_HOME` (default `~/.codex`). Link each directory listed in `claude/skills.txt` by basename
+under `~/.agents/skills`. Keep existing user files. Roles inherit the active model. The three
+review and exploration roles request a read-only sandbox. Run `python3 scripts/sync-codex.py`
+after changing working rules, roles or manual invocation flags. Validation checks the rendered files.
+Claude binary mods, status line and transcript readers are runtime-specific.

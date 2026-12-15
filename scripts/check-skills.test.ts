@@ -81,11 +81,16 @@ test("every shared skill stays implicitly available and its guidance reachable",
 	expect(check(root)).toHaveLength(original.length + 1);
 });
 
-test("operational diagnosis is shared and its troubleshooting guides must resolve", () => {
+test.each([
+	["diagnosis", "network"],
+	["product-design", "feature-shaping"],
+	["product-design", "interaction-design"],
+])("%s is shared and links to its %s guide", (skill, reference) => {
 	const root = checkout();
-	expect(check(root)).toContain("skills/diagnosis/SKILL.md");
-	rmSync(join(root, "skills/diagnosis/references/network.md"));
-	expect(() => check(root)).toThrow("Broken reference in skills/diagnosis/SKILL.md");
+	const entry = "skills/" + skill + "/SKILL.md";
+	expect(check(root)).toContain(entry);
+	rmSync(join(root, "skills", skill, "references", reference + ".md"));
+	expect(() => check(root)).toThrow("Broken reference in " + entry);
 });
 
 test("each client uses the same relative link to a regular instruction file", () => {

@@ -10,7 +10,7 @@ function requireSame(actual: string[], expected: string[], label: string) {
 
 export function check(root: string) {
 	const read = (name: string) => readFileSync(join(root, name), "utf8");
-	const shared = ["code-design", "create-verification", "diagnosis", "maintain-verification", "verification"];
+	const shared = ["code-design", "create-verification", "diagnosis", "maintain-verification", "product-design", "verification"];
 	const expected = shared.map(name => "skills/" + name + "/SKILL.md");
 	expected.push(".agents/skills/verify-agent-kit/SKILL.md");
 	const aliases = ["codex", "pi", "opencode"].map(client => client + "/AGENTS.md");

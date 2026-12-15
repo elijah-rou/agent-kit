@@ -3,7 +3,7 @@
 Treat instructions as executable behavior. Keep this repository standalone. Describe the contract for Codex, Pi and OpenCode here. Keep machine-specific installation, credentials, paths and personal identifiers outside the tree. Never edit an active runtime checkout.
 
 - Edit `instructions/AGENTS.md`. All three client paths must remain relative symlinks to this file. Keep repository instructions separate.
-- Keep the [five shared skills](README.md#what-loads) available through ordinary requests. Put specialized details in short linked references. Keep operational knowledge about this repository in [verify-agent-kit](.agents/skills/verify-agent-kit/SKILL.md).
+- Keep the [six shared skills](README.md#what-loads) available through ordinary requests. Put specialized details in short linked references. Keep operational knowledge about this repository in [verify-agent-kit](.agents/skills/verify-agent-kit/SKILL.md).
 - Use precise names and executable checks. Avoid explanatory code comments. Update the guide, tests and real entry points together. Check removal from disk and runtime discovery.
 - Use a separate `agent/<topic>` worktree. Compare the whole change against its base, including dependencies and removed behavior. Use an imperative commit subject. Include the tested revision, results, tradeoffs and rollback in the PR.
 

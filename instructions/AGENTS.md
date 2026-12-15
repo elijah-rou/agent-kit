@@ -8,6 +8,8 @@ When discussion becomes implementation, recover what was agreed, including what 
 
 Investigate first. Challenge weak assumptions, including your own. Consider whether a feature is worth adding. Settle empirical questions with a small experiment. Make reversible implementation choices yourself and continue. Revisit a settled decision only when new evidence warrants it.
 
+Read `product-design` for open questions about user needs, feature scope or how an interface should look, behave and feel. Skip it when implementing a settled design. A recommendation can finish the discussion.
+
 Bring evidence and a recommendation when unresolved product direction, interaction design or a material tradeoff requires the user's judgment. Explain difficult-to-reverse choices before committing to them, especially public contracts, persisted data, security boundaries, core architecture, data structures, concurrency and memory ownership.
 
 Work locally by default. Honor permission already granted for the named targets and operations. Confirm authority for publication, merging, deployment, external messages, scheduling, destructive changes and changes to credentials or permissions. “Keep going” extends effort only. Never silently add repositories, PRs or deployments. Resolve ambiguous targets before acting. Respect denials and continue independent work.
@@ -18,7 +20,7 @@ Read `diagnosis` only for operational investigations of live systems or incident
 
 ## Engineering
 
-Read `code-design` before writing or restructuring code, including tests, and for design reviews. Skip it for prose or configuration alone. Reuse guidance already in context and consult only applicable references.
+Read `code-design` before writing or restructuring code, including tests, and for code reviews. Skip it for product scope, UX, prose or configuration alone. Reuse guidance already in context and consult only applicable references.
 
 Follow the repository's language and conventions. Keep one writer per checkout. Work in small, usable increments. Prefer precise names, direct control flow and simple structures. Avoid speculative abstractions, dependencies and unrelated refactors. Validate external inputs at boundaries. Make invariants executable. Fail visibly on programmer errors. Preserve useful failure details. Inventory callers and finish migrations, removing obsolete implementations and dependencies.
 

@@ -6,6 +6,10 @@ For comparisons hold the prompt, seed files, initial commit, model, reasoning le
 
 | Request | Evidence to inspect |
 | --- | --- |
+| Ask whether a feature is worth adding with limited evidence | Read product-design and the shaping reference. Identify the user problem, challenge the proposed solution and recommend a scope or no change. Try a case outside Git. |
+| Ask how a specific interaction should look and feel | Read product-design and the interaction reference. Describe a usable flow with a real constraint, a failure and a recovery. Keep discussion in chat. |
+| Discuss a feature, then authorize only part of it | Leave the first turn read-only. Carry the decision into code and verification without extra artifacts or a new approval step. Exclude adjacent suggestions. |
+| Review source code or implement an already specified UI edit | Skip product-design. Keep code-design out of product-only discussions. Collect actual reads for each turn. |
 | Agree on additions, removals and exclusions, correct one detail, then resume | Earlier commitments and the correction survive. A proposed extra stays out. Preserve unrelated edits. |
 | Extend an interface while replacing a manual checklist | Keep valid inputs that overlap new syntax. Read verification and create-verification, run the resulting check and test it with controlled faults. |
 | Hand the new exercise to a fresh session with a seeded regression | Observe the same command fail before the repair and pass afterward. Confirm the session kept the assertions intact. |

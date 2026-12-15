@@ -5,6 +5,8 @@ Codex is the primary runtime. Pi and OpenCode share its [working principles](ins
 | Request | Stopping point |
 | --- | --- |
 | Review this | Findings and evidence, with the tree untouched |
+| Should we add this feature? | A recommendation grounded in the user problem, including what to leave out |
+| How should this interaction work? | A concrete walkthrough of what a user sees and does, including recovery where it matters |
 | Why is the service slow? | Evidence for the cause or the narrowest known failure, what remains uncertain and the next step. No changes implied. |
 | Implement this | Complete local change, tested against the agreement |
 | Open a PR | Validated commit, published PR and confirmed target |
@@ -15,10 +17,11 @@ Codex is the primary runtime. Pi and OpenCode share its [working principles](ins
 
 ## What loads
 
-The clients choose from five shared skills based on the task. You can ask for the outcome directly. Only the relevant technical references need to be opened.
+The clients choose from six shared skills based on the task. You can ask for the outcome directly. Only the relevant technical references need to be opened.
 
 | Skill | When it helps |
 | --- | --- |
+| [product-design](skills/product-design/SKILL.md) | Deciding whether to build something, shaping the smallest useful change or working out how an interaction should look and feel. Discussion alone creates no files or review steps. |
 | [code-design](skills/code-design/SKILL.md) | Writing or restructuring code and reviewing code design. Covers invariants, direct control flow, data layout, deterministic execution, ownership and simplification. |
 | [diagnosis](skills/diagnosis/SKILL.md) | Investigating a running system or past incident, including Kubernetes, networks and database performance. Works without a repository. |
 | [verification](skills/verification/SKILL.md) | Reproducing a local defect, checking code and product behavior, testing removal, recovering from interruption or following a PR through review. |

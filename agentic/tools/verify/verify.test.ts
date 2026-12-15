@@ -253,15 +253,16 @@ describe("agentic verify, end to end", () => {
 		mkdirSync(repo);
 		spawnSync("git", ["init", "-q"], { cwd: repo });
 		const fake = { head, state, diff };
-		const write = () => writeFileSync(join(root, "view.json"), JSON.stringify({ headRefOid: fake.head, headRefName: "agent/x", state: fake.state }));
+		const write = (file = "view.json", sha = fake.head, state = fake.state) => writeFileSync(join(root, file), JSON.stringify({ headRefOid: sha, headRefName: "agent/x", state }));
 		write();
 		writeFileSync(join(root, "diff.patch"), fake.diff);
-		writeFileSync(join(bin, "gh"), `#!/bin/sh\ncase "$1 $2" in\n"pr view") cat "${root}/view.json";;\n"pr diff") if [ -e "${root}/diff.fails" ]; then echo "fake gh: pr diff failed" >&2; exit 1; fi; cat "${root}/diff.patch";;\n*) echo "fake gh: unexpected gh $*" >&2; exit 1;;\nesac\n`);
+		writeFileSync(join(bin, "gh"), `#!/bin/sh\ncase "$1 $2" in\n"pr view") cat "${root}/view.json";;\n"pr diff") if [ -e "${root}/diff.fails" ]; then echo "fake gh: pr diff failed" >&2; exit 1; fi; cat "${root}/diff.patch"; if [ -f "${root}/next.json" ]; then mv "${root}/next.json" "${root}/view.json"; fi;;\n*) echo "fake gh: unexpected gh $*" >&2; exit 1;;\nesac\n`);
 		chmodSync(join(bin, "gh"), 0o755);
 		const env = { PATH: `${bin}:${process.env.PATH}`, AGENTIC_ORCH_STORE: join(root, "orch"), HOME: root };
 		const cli = (args: string[], agent = "verifier-1") => spawnSync(process.execPath, [join(import.meta.dir, "cli.ts"), ...args, "--repo", "o/r"], { cwd: repo, encoding: "utf8", env: { ...env, AGENTIC_AGENT_ID: agent } });
 		return {
 			cli,
+			duringDiff: (sha: string, state = "OPEN") => write("next.json", sha, state),
 			moveHead: (sha: string) => ((fake.head = sha), write()),
 			changePatch: (text = OTHER_DIFF) => writeFileSync(join(root, "diff.patch"), text),
 			failDiff: () => writeFileSync(join(root, "diff.fails"), ""),
@@ -295,6 +296,30 @@ describe("agentic verify, end to end", () => {
 		pr.moveHead("b".repeat(40));
 		const moved = pr.cli(["status", "7"]);
 		expect([moved.status, moved.stdout.includes("ledger void (live-ui-verified on aaaaaaaaaaaa)")]).toEqual([1, true]);
+	});
+
+	test("a rebase during diff invalidates status even when the patch is identical", () => {
+		const pr = setup();
+		const record = ["record", "7", "--verdict", "unit-test-verified", "--evidence", "tests.log"];
+		expect(pr.cli(record).status).toBe(0);
+		pr.duringDiff("b".repeat(40));
+		const stale = pr.cli(["status", "7"]);
+		expect(stale.status).toBe(1);
+		expect(stale.stderr).toContain("changed while reading the diff");
+		expect(pr.cli(["status", "7"]).stdout).toContain("ledger void");
+		expect(pr.cli(record).status).toBe(0);
+		expect(pr.cli(["status", "7"]).status).toBe(0);
+	});
+
+	test("a moved or closed PR during diff leaves no verdict behind", () => {
+		for (const [sha, state] of [["b".repeat(40), "OPEN"], ["a".repeat(40), "CLOSED"]]) {
+			const pr = setup();
+			pr.duringDiff(sha, state);
+			const result = pr.cli(["record", "7", "--verdict", "unit-test-verified", "--evidence", "tests.log"]);
+			expect(result.status).toBe(1);
+			expect(result.stderr).toContain("changed while reading the diff");
+			expect(pr.ledger()).toEqual([]);
+		}
 	});
 
 	test("a whitespace-only change to the patch voids the verdict", () => {

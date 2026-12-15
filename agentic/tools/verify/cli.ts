@@ -62,9 +62,18 @@ async function main(args: string[]): Promise<number> {
 	if (!slug || !/^[\w.-]+\/[\w.-]+$/.test(slug)) throw new Error("cannot tell the GitHub repository; pass --repo owner/repo");
 	const store = orchStore(commonDir);
 
-	const head = JSON.parse(run("gh", ["pr", "view", String(pr), "-R", slug, "--json", "headRefOid,headRefName,state"])) as { headRefOid: string; headRefName: string; state: string };
+	const readHead = () => JSON.parse(run("gh", ["pr", "view", String(pr), "-R", slug, "--json", "headRefOid,headRefName,state"])) as { headRefOid: string; headRefName: string; state: string };
 
-	const diff = (): string => run("gh", ["pr", "diff", String(pr), "-R", slug]);
+	const head = readHead();
+	// gh resolves a PR number separately for each request. A rebase can preserve the patch ID.
+	const diff = (): string => {
+		const text = run("gh", ["pr", "diff", String(pr), "-R", slug]);
+		const after = readHead();
+		if (after.headRefOid !== head.headRefOid || after.state !== head.state) {
+			throw new Error(`${slug}#${pr} changed while reading the diff. Recheck the current head before retrying.`);
+		}
+		return text;
+	};
 
 	if (command === "status") {
 		const result = gate(readLedger(store), pr, head.headRefOid, () => {

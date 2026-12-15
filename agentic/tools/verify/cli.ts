@@ -34,8 +34,7 @@ does not establish CI, independent review or permission to land.
       push, rebase, or changed patch voids it. For a pull request whose diff touches a policy path,
       only countersigned passes, however the row was written.
 
-Exit status: 0 done (status: a passing verdict covers the head and its patch), 1 failure or no
-passing verdict, 2 usage error.
+Exit codes: 0 for a successful record or check, 1 for a blocker or failure, 2 for invalid usage.
 `;
 
 function run(command: string, args: string[], input?: string): string {

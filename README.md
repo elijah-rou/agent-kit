@@ -6,6 +6,7 @@ Instructions, skills, Pi extensions, and Claude Code mods for Codex, Pi and Clau
 | Path | Used by | Contents |
 | --- | --- | --- |
 | `skills/` | Codex, Pi, Claude | Shared skills; licenses for adapted skills sit alongside them |
+| `codex/` | Codex | Shared policy and optional High and Persistent configuration files |
 | `pi/` | Pi | `AGENTS.md`, extensions, tests and theme |
 | `claude/` | Claude Code | `CLAUDE.md`, exported skills and adaptations, the trial-tools Mod, status line |
 | `agentic/` | You and agents | The `agentic` CLI: `rulesets` (the GitHub backstop) and `upstream-drift` (changes in adapted upstream skills) |
@@ -31,14 +32,14 @@ scanned").
   [claude/README.md](claude/README.md#install).
 - **Pi:** add the checkout as a local package (the root's `package.json` lists the extensions, skills
   and themes Pi loads), and link `pi/AGENTS.md` into Pi's agent directory.
-
 - **Codex:** use `codex/AGENTS.md` and expose `skills/verification`.
 
 ## Agentic stack
 
 Codex and Pi infer the workflow from the requested outcome. Work stays local by default.
-Explicitly authorized PR work uses `agentic watch-pr` for monitoring and
-`agentic verify status` for the exact revision alongside independent review and CI.
+For authorized PR work, `agentic watch-pr --pr NUMBER --terminal-only` waits for a single result.
+Before landing, `agentic verify ready NUMBER --head FULL_SHA` checks that revision against
+the ledger, GitHub review and CI. The command never merges.
 See the [working guide](docs/guide/README.md) for setup, verification and examples.
 
 ## Develop

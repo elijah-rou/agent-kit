@@ -13,6 +13,8 @@ type Connection = { totalCount: number; pageInfo: { hasNextPage: boolean; endCur
 
 interface Fixture {
 	pr?: Record<string, unknown>;
+	changes?: Record<string, unknown>;
+	files?: Record<string, Connection>;
 	branch?: string;
 	listed?: { number: number; isCrossRepository: boolean; headRepositoryOwner: { login: string } | null }[];
 	viewCurrent?: RunResult;
@@ -62,7 +64,7 @@ function fakeRunner(fixture: Fixture): Runner & { calls: string[][] } {
 		if (command === "repo" && sub === "view") return ok({ nameWithOwner: "o/r" });
 		if (command === "pr" && sub === "list") return ok(fixture.listed ?? []);
 		if (command === "pr" && sub === "view") {
-			if (args[2] === "7") return ok({ number: 7, title: "Add a thing", url: "https://github.com/o/r/pull/7", state: "OPEN", isDraft: false, mergeable: "MERGEABLE", mergeStateStatus: "CLEAN", reviewDecision: "APPROVED", baseRefName: "main", headRefName: "feature", headRefOid: SHA, changedFiles: 1, files: [{ path: "src/a.ts", additions: 2, deletions: 1 }], ...fixture.pr });
+			if (args[2] === "7") return ok({ number: 7, title: "Add a thing", url: "https://github.com/o/r/pull/7", state: "OPEN", isDraft: false, mergeable: "MERGEABLE", mergeStateStatus: "CLEAN", reviewDecision: "APPROVED", baseRefName: "main", headRefName: "feature", headRefOid: SHA, baseRefOid: "b".repeat(40), changedFiles: 1, files: [{ path: "src/a.ts", additions: 2, deletions: 1 }], ...fixture.pr, ...(calls.filter(a => a[0] === "pr" && a[2] === "7").length > 1 ? fixture.changes : {}) });
 			return fixture.viewCurrent ?? { ok: false, error: `no pull requests found for branch "${fixture.branch ?? "feature"}"` };
 		}
 		if (command === "api" && sub === "graphql") {
@@ -71,7 +73,7 @@ function fakeRunner(fixture: Fixture): Runner & { calls: string[][] } {
 				const page = fixture.threadComments?.[`${id}:${after}`];
 				return page ? ok({ data: { node: { comments: page } } }) : { ok: false, error: `no comment page ${id}:${after}` };
 			}
-			const field = query.includes("reviewThreads(") ? "reviewThreads" : query.includes("reviews(") ? "reviews" : "comments";
+			const field = query.includes("files(") ? "files" : query.includes("reviewThreads(") ? "reviewThreads" : query.includes("reviews(") ? "reviews" : "comments";
 			const page = (fixture[field] ?? { "": connection([]) })[after];
 			return page ? ok({ data: { repository: { pullRequest: { [field]: page } } } }) : { ok: false, error: `no ${field} page "${after}"` };
 		}
@@ -384,4 +386,36 @@ describe("cli", () => {
 		expect(conflict.status).toBe(2);
 		expect(conflict.stderr).toContain("the URL names o/r but --repo is x/y");
 	});
+});
+
+test("a summary limited to the first hundred files expands to the whole PR", async () => {
+	const files = Array.from({ length: 140 }, (_, i) => ({ path: "src/" + i, additions: i, deletions: 1 }));
+	const first = files.slice(0, 100);
+	const pr = { changedFiles: files.length, files: first };
+	const pages = { "": connection(first, { total: files.length, next: "p2" }) };
+	const full = await collect(fakeRunner({ pr, files: { ...pages, p2: connection(files.slice(100), { total: files.length }) } }));
+	expect(full.files).toEqual(files);
+	expect(full.gaps).toEqual([]);
+	const partial = await collect(fakeRunner({ pr, files: pages }));
+	expect(partial.files).toHaveLength(100);
+	expect(partial.gaps.join()).toContain("100 of 140");
+	expect(partial.readiness).toContain("changed files incomplete");
+});
+
+test("a review snapshot cannot mix revisions or silently repeat file paths", async () => {
+	for (const changes of [{ headRefOid: "c".repeat(40) }, { baseRefOid: SHA }, { baseRefName: "other" }, { state: "CLOSED" }, { isDraft: true }, { reviewDecision: "CHANGES_REQUESTED" }]) {
+		const result = await collectPrFeedback(fakeRunner({ changes }), defaults);
+		expect(result.ok).toBe(false);
+	}
+	const files = [{ path: "same" }, { path: "same" }];
+	const feedback = await collect(fakeRunner({ pr: { changedFiles: 2, files } }));
+	expect(feedback.gaps.join()).toContain("Changed files");
+	expect(feedback.readiness).toContain("unknown");
+});
+
+test("a missing review decision does not invent a mandatory approval", async () => {
+	const routine = await collect(fakeRunner({ pr: { reviewDecision: "" } }));
+	expect(routine.readiness).toContain("check verification and policy");
+	const protectedPR = await collect(fakeRunner({ pr: { reviewDecision: "REVIEW_REQUIRED" } }));
+	expect(protectedPR.readiness).toContain("review required");
 });

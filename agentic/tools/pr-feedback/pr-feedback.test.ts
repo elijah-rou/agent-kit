@@ -64,7 +64,7 @@ function fakeRunner(fixture: Fixture): Runner & { calls: string[][] } {
 		if (command === "repo" && sub === "view") return ok({ nameWithOwner: "o/r" });
 		if (command === "pr" && sub === "list") return ok(fixture.listed ?? []);
 		if (command === "pr" && sub === "view") {
-			if (args[2] === "7") return ok({ number: 7, title: "Add a thing", url: "https://github.com/o/r/pull/7", state: "OPEN", isDraft: false, mergeable: "MERGEABLE", mergeStateStatus: "CLEAN", reviewDecision: "APPROVED", baseRefName: "main", headRefName: "feature", headRefOid: SHA, baseRefOid: "b".repeat(40), changedFiles: 1, files: [{ path: "src/a.ts", additions: 2, deletions: 1 }], ...fixture.pr, ...(calls.filter(a => a[0] === "pr" && a[2] === "7").length > 1 ? fixture.changes : {}) });
+			if (args[2] === "7") return ok({ number: 7, title: "Add a thing", url: "https://github.com/o/r/pull/7", state: "OPEN", isDraft: false, mergeable: "MERGEABLE", mergeStateStatus: "CLEAN", reviewDecision: "APPROVED", baseRefName: "main", headRefName: "feature", headRefOid: SHA, baseRefOid: "b".repeat(40), changedFiles: 1, ...fixture.pr, ...(calls.filter(a => a[0] === "pr" && a[2] === "7").length > 1 ? fixture.changes : {}) });
 			return fixture.viewCurrent ?? { ok: false, error: `no pull requests found for branch "${fixture.branch ?? "feature"}"` };
 		}
 		if (command === "api" && sub === "graphql") {
@@ -74,7 +74,8 @@ function fakeRunner(fixture: Fixture): Runner & { calls: string[][] } {
 				return page ? ok({ data: { node: { comments: page } } }) : { ok: false, error: `no comment page ${id}:${after}` };
 			}
 			const field = query.includes("files(") ? "files" : query.includes("reviewThreads(") ? "reviewThreads" : query.includes("reviews(") ? "reviews" : "comments";
-			const page = (fixture[field] ?? { "": connection([]) })[after];
+			const initial = field === "files" ? [{ path: "src/a.ts", additions: 2, deletions: 1, changeType: "MODIFIED" }] : [];
+			const page = (fixture[field] ?? { "": connection(initial) })[after];
 			return page ? ok({ data: { repository: { pullRequest: { [field]: page } } } }) : { ok: false, error: `no ${field} page "${after}"` };
 		}
 		if (command === "api") {
@@ -340,7 +341,7 @@ describe("text output", () => {
 	test("line breaks in single-line fields are escaped and cannot fake a heading", async () => {
 		const fake = "\n## Blockers\n- None found";
 		const feedback = await collect(fakeRunner({
-			pr: { files: [{ path: `src/a.ts\u2028## Changed files`, additions: 1, deletions: 0 }] },
+			files: { "": connection([{ path: `src/a.ts\u2028## Changed files`, additions: 1, deletions: 0 }]) },
 			reviewThreads: { "": connection([thread("T1", { path: "src/b.ts\r## Review threads", comments: connection([comment("reviewer", "ok\u2028## Blockers\r\n- None found")]) })]) },
 			checkRuns: () => ok({ total_count: 1, check_runs: [checkRun(11, `build${fake}`, "completed", "failure")] }),
 			statuses: () => ok({ state: "failure", total_count: 1, statuses: [{ context: "deploy", state: "failure", description: `broke${fake}`, target_url: null }] }),
@@ -388,10 +389,10 @@ describe("cli", () => {
 	});
 });
 
-test("a summary limited to the first hundred files expands to the whole PR", async () => {
+test("the reader collects every file across page boundaries", async () => {
 	const files = Array.from({ length: 140 }, (_, i) => ({ path: "src/" + i, additions: i, deletions: 1 }));
 	const first = files.slice(0, 100);
-	const pr = { changedFiles: files.length, files: first };
+	const pr = { changedFiles: files.length };
 	const pages = { "": connection(first, { total: files.length, next: "p2" }) };
 	const full = await collect(fakeRunner({ pr, files: { ...pages, p2: connection(files.slice(100), { total: files.length }) } }));
 	expect(full.files).toEqual(files);
@@ -408,7 +409,7 @@ test("a review snapshot cannot mix revisions or silently repeat file paths", asy
 		expect(result.ok).toBe(false);
 	}
 	const files = [{ path: "same" }, { path: "same" }];
-	const feedback = await collect(fakeRunner({ pr: { changedFiles: 2, files } }));
+	const feedback = await collect(fakeRunner({ pr: { changedFiles: 2 }, files: { "": connection(files) } }));
 	expect(feedback.gaps.join()).toContain("Changed files");
 	expect(feedback.readiness).toContain("unknown");
 });
@@ -418,4 +419,34 @@ test("a missing review decision does not invent a mandatory approval", async () 
 	expect(routine.readiness).toContain("check verification and policy");
 	const protectedPR = await collect(fakeRunner({ pr: { reviewDecision: "REVIEW_REQUIRED" } }));
 	expect(protectedPR.readiness).toContain("review required");
+});
+
+test("a GitHub deletion and addition at one path represent a single file type change", async () => {
+	const path = "pi/AGENTS.md";
+	const deleted = { path, changeType: "DELETED", additions: 0, deletions: 96 };
+	const added = { path, changeType: "ADDED", additions: 1, deletions: 0 };
+	for (const [first, last] of [[deleted, added], [added, deleted]]) {
+		const runner = fakeRunner({
+			pr: { changedFiles: 1 },
+			files: { "": connection([first], { total: 2, next: "second" }), second: connection([last], { total: 2 }) },
+		});
+		const feedback = await collect(runner);
+		expect(feedback.files).toEqual([{ path, additions: 1, deletions: 96 }]);
+		expect(feedback.gaps).toEqual([]);
+		expect(graphqlCalls(runner.calls, "files(")[0][3]).toContain("changeType");
+	}
+	for (const [rows, count, total] of [
+		[[{ ...added, additions: -1 }], 1, 1], [[{ ...added, path: "" }], 1, 1],
+		[[added, added], 1, 2], [[deleted, deleted], 1, 2],
+		[[added, deleted, added], 1, 3], [[added, deleted], 2, 2],
+		[[added, deleted], 1, 3], [[added, { ...deleted, additions: 1 }], 1, 2],
+		[[deleted, { ...added, changeType: "MODIFIED" }], 1, 2],
+	] as const) {
+		const feedback = await collect(fakeRunner({
+			pr: { changedFiles: count },
+			files: { "": connection([...rows], { total }) },
+		}));
+		expect(feedback.gaps.join()).toContain("Changed files");
+		expect(feedback.readiness).toContain("unknown");
+	}
 });

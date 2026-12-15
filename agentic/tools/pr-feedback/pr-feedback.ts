@@ -562,23 +562,34 @@ interface PrView {
 	headRefOid: string;
 	baseRefOid: string;
 	changedFiles?: number;
-	files?: { path: string; additions?: number; deletions?: number }[];
 }
 
-const PR_VIEW_FIELDS = "number,title,url,state,isDraft,mergeable,mergeStateStatus,reviewDecision,baseRefName,headRefName,headRefOid,baseRefOid,changedFiles,files";
+const PR_VIEW_FIELDS = "number,title,url,state,isDraft,mergeable,mergeStateStatus,reviewDecision,baseRefName,headRefName,headRefOid,baseRefOid,changedFiles";
 
 async function changedFiles(runner: Runner, repo: string, pr: PrView): Promise<Retrieved<ChangedFile>> {
-	const items = (pr.files ?? []).map(file => ({ path: file.path, additions: file.additions ?? 0, deletions: file.deletions ?? 0 }));
+	type Row = ChangedFile & { changeType: string };
+	const list = await collectPages(prConnection<Row>(runner, repo, pr.number, "files", "path changeType additions deletions"), null);
 	const total = pr.changedFiles ?? null;
-	const list: Retrieved<ChangedFile> = items.length === total
-		? { items, total, truncated: false, error: null }
-		: await collectPages(prConnection<ChangedFile>(runner, repo, pr.number, "files", "path additions deletions"), null);
-	if (list.error) return { ...list, total };
-	const paths = new Set(list.items.map(item => item.path));
-	if (total === null || list.total !== total || paths.size !== list.items.length || list.items.some(file => !file.path)) {
-		return { ...list, total, error: "missing or inconsistent file metadata" };
+	if (list.error || list.truncated) return { ...list, total };
+	const inconsistent = { ...list, total, error: "missing or inconsistent file metadata" };
+	if (total === null || list.total !== list.items.length) return inconsistent;
+	const count = (n: number) => Number.isSafeInteger(n) && n >= 0;
+	if (list.items.some(row => !row?.path || !count(row.additions) || !count(row.deletions))) return inconsistent;
+	const grouped = Map.groupBy(list.items, file => file.path);
+	if (grouped.size !== total) return inconsistent;
+	const items: ChangedFile[] = [];
+	for (const [path, rows] of grouped) {
+		if (rows.length === 1) {
+			const { additions, deletions } = rows[0];
+			items.push({ path, additions, deletions });
+			continue;
+		}
+		const added = rows.find(row => row.changeType === "ADDED" && row.deletions === 0);
+		const deleted = rows.find(row => row.changeType === "DELETED" && row.additions === 0);
+		if (rows.length !== 2 || !added || !deleted) return inconsistent;
+		items.push({ path, additions: added.additions, deletions: deleted.deletions });
 	}
-	return { ...list, truncated: list.truncated || total !== list.items.length };
+	return { items, total, truncated: false, error: null };
 }
 
 type PrFacts = Pick<Feedback, "number" | "title" | "url" | "state" | "isDraft" | "mergeable" | "mergeStateStatus" | "reviewDecision" | "headRefName" | "baseRefName" | "headSha">;

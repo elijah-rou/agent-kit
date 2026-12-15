@@ -24,9 +24,9 @@ Do not add explanatory code comments. Express intent through names, structure, t
 
 ## Verify and finish
 
-Define observable success. Read `verification` for behavior changes and use the repository's checks. Reproduce defects, trace causes and keep regression checks. Exercise the smallest convincing boundary, inspect failures, repair and repeat. Test removals and the integrated result. Recheck affected claims after edits. Never weaken a check to get a pass.
+Read `verification` for behavior changes, verification work and PR operations. Find the repository's applicable verification guide and run its exercise. Reproduce defects, repair and rerun. Check promised compatibility against the original behavior, especially where new syntax overlaps valid input. Test removals and the integrated result. Never weaken a check to get a pass.
 
-Ordinary regression tests and one-off checks need no extra workflow. Read `create-verification` to establish a reusable product exercise when a new application, repeated manual work or a coverage gap warrants it. Read `maintain-verification` when a change affects an existing exercise, release check or verification guide, or to audit drift. Keep these current alongside the product.
+Ordinary regression tests and one-off checks need no extra workflow. Read `create-verification` to establish a reusable product exercise when a new application, repeated manual work or a coverage gap warrants it. Read `maintain-verification` when a change affects an existing exercise, release check or verification guide, or to audit drift. Use the resulting check to finish. Confirm the intended cases ran and recheck after relevant edits.
 
 Track the outcome, current revision, outstanding evidence and next step for extended work. Monitor operations you start. Recover from observed state without duplicating effects. Stop work and retries when asked. Keep working through recoverable failures. Change approach when progress stalls. Report meaningful developments and concrete blockers.
 

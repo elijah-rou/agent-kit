@@ -9,10 +9,10 @@ Treat instructions as executable behavior. Keep this repository standalone. Desc
 
 ## Validation
 
-Run `scripts/validate` on the exact commit. It checks staged and unstaged whitespace, the index and working tree for private data, the skill and profile contracts, and all test suites. To exercise installed Pi, set `PI_SKILLS_TEST_RUNTIME_PATH` to its `dist/core/skills.js` and `PI_BASH_OPERATIONS_TEST_RUNTIME_PATH` to its `dist/index.js`. Report any skipped coverage.
+Run `scripts/validate` on the exact commit. It checks staged and unstaged whitespace, the index and working tree for private data, the skill and profile contracts, and all test suites. To exercise installed Pi, set `PI_SKILLS_TEST_RUNTIME_PATH` to its `dist/core/skills.js` and `PI_BASH_OPERATIONS_TEST_RUNTIME_PATH` to its `dist/index.js`. Report any skipped coverage. A full detached verification needs both runtime paths.
 
 Run the trusted base's repository verification against a clean detached head. Inspect changed instructions against the requested outcomes and distinguish loading from observed behavior. Exercise [skill selection](.agents/skills/verify-agent-kit/references/skill-trials.md) when changing instructions or skill discovery. Before pushing, scan commit metadata with `python3 skills/verification/scripts/scan-public-safety --commits origin/main..HEAD --known origin/main`.
 
 ## Review
 
-Check for dependencies on consumers, inconsistent instructions, stale documentation, exposed identifiers, missing proof and changes to verification policy. Review gate and hook changes independently. Verification policy changes require explicit user countersignature on the exact patch before landing. See [the landing procedure](skills/verification/references/pull-requests.md).
+Check for dependencies on consumers, inconsistent instructions, stale documentation, exposed identifiers, missing proof and changes to verification policy. Review gate and hook changes independently, including the Pi and OpenCode adapters. Verification policy changes require explicit user countersignature on the exact patch before landing. See [the landing procedure](skills/verification/references/pull-requests.md).

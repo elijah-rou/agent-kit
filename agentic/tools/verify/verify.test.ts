@@ -102,10 +102,11 @@ case "$1 $2" in
  *) exit 2 ;;
 esac
 `, { mode: 0o755 });
-	const cli = (...args: string[]) => spawnSync(process.execPath, [join(import.meta.dir, "../../bin/agentic"), "verify", ...args], { cwd: repo, env, encoding: "utf8" });
+	const from = (cwd: string, ...args: string[]) => spawnSync(process.execPath, [join(import.meta.dir, "../../bin/agentic"), "verify", ...args], { cwd, env, encoding: "utf8" });
+	const cli = (...args: string[]) => from(repo, ...args);
 	const submit = (sha = head, kind = "unit-test-verified", ...extra: string[]) => cli("record", "7", "--head", sha, "--verdict", kind, "--evidence", "run.log", ...extra);
 	const file = ledgerPath(join(repo, ".git"));
-	return { repo, head, base, view, graph, cli, submit, commit, git, entry: () => readLedger(file, revision) };
+	return { repo, head, base, view, graph, cli, submit, commit, git, from, entry: () => readLedger(file, revision) };
 }
 
 test("record, status and ready exercise the real Git diff and never write to the forge", () => {
@@ -179,4 +180,58 @@ test("a repeated option cannot override the approved target or verdict", () => {
 	expect(f.submit(f.base, "unit-test-verified", "--head", f.head).status).toBe(2);
 	expect(f.submit(f.head, "verifier-failed", "--verdict=unit-test-verified").status).toBe(2);
 	expect(f.entry()).toBeNull();
+});
+
+test("nested calls see the whole revision regardless of Git display settings", () => {
+	const f = fixture();
+	const nested = join(f.repo, "nested");
+	mkdirSync(nested);
+	writeFileSync(join(nested, "file\nwith spaces"), "changed");
+	f.git("mv", ".agents/skills/verify-app", "moved");
+	const head = f.commit("change a protected path elsewhere");
+	f.view({ headRefOid: head });
+	const initial = f.cli("status", "7").stdout;
+	expect(initial).toContain(".agents/skills/verify-app");
+	f.git("config", "diff.relative", "true");
+	f.git("config", "diff.algorithm", "histogram");
+	f.git("config", "diff.orderFile", "order");
+	writeFileSync(join(f.repo, "order"), "nested/*\n");
+	expect(f.from(nested, "status", "7").stdout).toBe(initial);
+	const result = f.from(nested, "record", "7", "--head", head, "--verdict", "unit-test-verified", "--evidence", "run");
+	expect(result.stderr).toContain("policy");
+	expect(f.entry()).toBeNull();
+});
+
+test("only the kit's own root rules and verification drivers are policy", () => {
+	const f = fixture();
+	writeFileSync(join(f.repo, "AGENTS.md"), "project rules");
+	const ordinary = f.commit("project guidance");
+	f.view({ headRefOid: ordinary });
+	expect(f.submit(ordinary).status).toBe(0);
+	mkdirSync(join(f.repo, ".agents/skills/verify-agent-kit/scripts"), { recursive: true });
+	writeFileSync(join(f.repo, ".agents/skills/verify-agent-kit/SKILL.md"), "trusted");
+	let base = f.commit("identify the kit");
+	mkdirSync(join(f.repo, "scripts"));
+	for (const path of ["AGENTS.md", "scripts/validate", "scripts/check-skills.ts", ".agents/skills/verify-agent-kit/scripts/verify-kit"]) {
+		writeFileSync(join(f.repo, path), "changed");
+		const head = f.commit("change " + path);
+		f.view({ headRefOid: head, baseRefOid: base });
+		expect(f.cli("status", "7").stdout).toContain(path);
+		expect(f.submit(head).stderr).toContain("policy");
+		base = head;
+	}
+});
+
+test("all guard entry points require independent review", () => {
+	for (const path of ["opencode/git-guard.ts", "pi/extensions/git-interceptor.ts", "agentic/tools/git-guard/cli.ts"]) {
+		const f = fixture();
+		mkdirSync(join(f.repo, path, ".."), { recursive: true });
+		writeFileSync(join(f.repo, path), "changed");
+		const head = f.commit("change " + path);
+		f.view({ headRefOid: head });
+		f.graph(snapshot({ ...revision, base: f.base, head }));
+		expect(f.submit(head).status).toBe(0);
+		expect(f.entry()!.risk).toBe("high");
+		expect(f.cli("ready", "7", "--head", head).stderr).toContain("independent");
+	}
 });

@@ -38,13 +38,13 @@ Put `agentic/bin` on PATH with Bun and Git. GitHub commands need an authenticate
 
 | Command | Purpose |
 | --- | --- |
-| `agentic baseline audit DIR` | Inspect a repository. Explicit `apply` creates missing files without overwriting existing ones. |
+| `agentic baseline audit DIR` | Inspect a repository. Explicit `apply` refuses linked destination directories and preserves existing project instructions, including Pi fallbacks. |
 | `agentic rulesets plan OWNER/REPO` | Inspect default-branch protections. An explicitly authorized `apply` can create a missing baseline. It leaves existing protections intact. |
 | `agentic pr-feedback PR --repo OWNER/REPO` | Read checks, threads, annotations and retrieval gaps. |
-| `agentic watch-pr PR --repo OWNER/REPO --head SHA` | Wait on one revision for up to 15 minutes by default. One terminal event, no writes. |
+| `agentic watch-pr PR --repo OWNER/REPO --head SHA --base BRANCH` | Wait on one revision and target for up to 15 minutes by default. One terminal event, no writes. |
 | `agentic verify status PR` | Inspect local evidence for a fetched PR in the current GitHub repository. |
 
-See [PR verification](skills/verification/references/pull-requests.md) for recording evidence and preflight. Local records live in the common Git directory under `agentic/verification.sqlite`. Older unscoped evidence stays historical. Verification binds the repository, PR, base, target, head and whitespace-sensitive patch. A local record cannot authenticate a human or authorize a merge. A foreground wait ends with its process. Resume by checking the live target before retrying.
+See [PR verification](skills/verification/references/pull-requests.md) for recording evidence and preflight. Local records live in the common Git directory under `agentic/verification.sqlite`. Verification binds the repository, PR, base, target, head and a fingerprint of every changed path, mode and object ID. Earlier patch IDs need fresh evidence. A local record cannot authenticate a human or authorize a merge. A foreground wait ends with its process. Resume by checking the live target before retrying.
 
 ## Development
 

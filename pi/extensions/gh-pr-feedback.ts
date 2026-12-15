@@ -30,7 +30,7 @@ export default function ghPrFeedbackExtension(pi: ExtensionAPI) {
 			includeAnnotations: Type.Optional(Type.Boolean({ description: "Fetch check annotations. Defaults true." })),
 			limit: Type.Optional(Type.Number({ description: "Maximum comments/threads/checks/annotations per section. Defaults 80." })),
 		}),
-		async execute(_id, params: Params, _signal, _onUpdate, ctx) {
+		async execute(_id, params: Params, signal, _onUpdate, ctx) {
 			const requested = typeof params.number === "number" && Number.isFinite(params.number) ? Math.trunc(params.number) : 0;
 			if (requested < 0) return { content: [{ type: "text" as const, text: `gh_pr_feedback failed to read PR: ${requested} is not a PR number` }], isError: true };
 			// 0, like no number, means the PR for the current branch.
@@ -38,7 +38,17 @@ export default function ghPrFeedbackExtension(pi: ExtensionAPI) {
 			const limit = Math.max(1, Math.min(MAX_LIMIT, Math.trunc(Number.isFinite(params.limit) ? (params.limit as number) : DEFAULT_LIMIT)));
 			const includeAnnotations = params.includeAnnotations !== false;
 			const repo = params.repo && params.repo.trim() ? params.repo.trim() : undefined;
-			const collected = await collectPrFeedback(processRunner(ctx.cwd), { number, repo, includeResolved: Boolean(params.includeResolved), includeOutdated: Boolean(params.includeOutdated), includeAnnotations, limit });
+			let collected;
+			try {
+				signal?.throwIfAborted();
+				collected = await collectPrFeedback(processRunner(ctx.cwd, signal), {
+					number, repo, includeResolved: Boolean(params.includeResolved), includeOutdated: Boolean(params.includeOutdated), includeAnnotations, limit,
+				});
+				signal?.throwIfAborted();
+			} catch (error) {
+				if (!signal?.aborted) throw error;
+				return { content: [{ type: "text" as const, text: "PR feedback cancelled." }], isError: true };
+			}
 			if (!collected.ok) {
 				const what = collected.stage === "find" ? "could not find PR" : "failed to read PR";
 				return { content: [{ type: "text" as const, text: `gh_pr_feedback ${what}: ${collected.error}` }], isError: true };

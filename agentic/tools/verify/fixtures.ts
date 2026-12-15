@@ -11,11 +11,11 @@ export function snapshot(ref = revision): Snapshot {
 		headRefOid: ref.head, baseRefOid: ref.base, baseRefName: ref.target, state: "OPEN", isDraft: false,
 		mergeStateStatus: "CLEAN", author: { login: "author" }, reviewDecision: null,
 		commits: { nodes: [{ commit: { oid: ref.head, statusCheckRollup: { state: "SUCCESS", contexts: { totalCount: 2 } } } }] },
-		reviewThreads: { pageInfo: { hasNextPage: false }, nodes: [] },
-		latestOpinionatedReviews: { pageInfo: { hasNextPage: false }, nodes: [] },
+		reviewThreads: { totalCount: 0, pageInfo: { hasNextPage: false, endCursor: null }, nodes: [] },
+		latestOpinionatedReviews: { totalCount: 0, pageInfo: { hasNextPage: false, endCursor: null }, nodes: [] },
 	};
 }
 
 export function review(oid = revision.head) {
-	return { state: "APPROVED", author: { login: "peer", __typename: "User" }, commit: { oid } };
+	return { id: "review", state: "APPROVED", author: { login: "peer", __typename: "User" }, commit: { oid } };
 }

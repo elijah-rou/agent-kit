@@ -182,6 +182,7 @@ describe("apply", () => {
 		expect(first.report.items.filter(item => item.status === "create")).toEqual([]);
 		expect(readFileSync(join(dir, "scripts/validate"), "utf8")).toContain("bun run typecheck\nbun run test\n");
 		expect(statSync(join(dir, "scripts/validate")).mode & 0o111).not.toBe(0);
+		expect(readFileSync(join(dir, "scripts/validate"), "utf8").split("\n").filter(line => line.startsWith("#"))).toEqual(["#!/usr/bin/env bash"]);
 		expect(readFileSync(join(dir, "AGENTS.md"), "utf8")).toContain("`scripts/validate`");
 		expect(readFileSync(join(dir, ".gitignore"), "utf8")).toContain("node_modules/");
 		expect(spawnSync("git", ["-C", dir, "symbolic-ref", "HEAD"], { encoding: "utf8" }).stdout.trim()).toBe("refs/heads/main");
@@ -211,6 +212,19 @@ describe("apply", () => {
 		expect(status(result.report)).toMatchObject({ gitignore: "manual", "agents-md": "manual", "secret-hook": "manual" });
 	});
 
+	test("a linked scripts directory is refused before any writes", () => {
+		for (const present of [true, false]) {
+			const dir = scratch();
+			const sibling = scratch();
+			const destination = present ? sibling : join(sibling, "missing");
+			fs.symlinkSync(destination, join(dir, "scripts"));
+			writeFileSync(join(dir, "package.json"), JSON.stringify({ scripts: { test: "bun test" } }));
+			expect(() => apply(dir)).toThrow("refusing to apply");
+			expect(readdirSync(sibling)).toEqual([]);
+			expect(readdirSync(dir).sort()).toEqual(["package.json", "scripts"]);
+		}
+	});
+
 	test("a file that appears after the audit is left as is", () => {
 		const dir = scratch();
 		const path = join(dir, "README.md");
@@ -234,12 +248,13 @@ describe("apply", () => {
 	});
 
 	test("preserves existing runtime instructions", () => {
-		for (const name of ["AGENTS.override.md"]) {
+		for (const name of ["AGENTS.override.md", "AGENTS.MD", "CLAUDE.md", "CLAUDE.MD"]) {
 			const dir = scratch();
 			writeFileSync(join(dir, name), "Real conventions.\n");
 			const result = apply(dir);
 			expect(result.created).not.toContain("AGENTS.md");
-			expect(status(result.report)["agents-md"]).toBe("manual");
+			expect(readFileSync(join(dir, name), "utf8")).toBe("Real conventions.\n");
+			if (!fs.existsSync(join(dir, "AGENTS.md"))) expect(status(result.report)["agents-md"]).toBe("manual");
 		}
 	});
 

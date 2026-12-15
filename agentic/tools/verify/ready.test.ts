@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { blockers, readSnapshot, type Snapshot } from "./ready.ts";
+import { blockers, fetchSnapshot, readSnapshot, type Snapshot } from "./ready.ts";
 import { revision, review, snapshot } from "./fixtures.ts";
 import type { Check } from "./verify.ts";
 
@@ -61,7 +61,7 @@ const cases: Record<string, (p: Snapshot) => void> = {
 	empty: p => p.commits.nodes[0].commit.statusCheckRollup!.contexts.totalCount = 0,
 	pending: p => p.commits.nodes[0].commit.statusCheckRollup!.state = "PENDING",
 	failure: p => p.commits.nodes[0].commit.statusCheckRollup!.state = "FAILURE",
-	unresolved: p => p.reviewThreads.nodes.push({ isResolved: false }),
+	unresolved: p => p.reviewThreads.nodes.push({ id: "open", isResolved: false }),
 	truncated: p => p.latestOpinionatedReviews.pageInfo.hasNextPage = true,
 	missingThreads: p => p.reviewThreads.pageInfo.hasNextPage = true,
 	requested: p => p.reviewDecision = "CHANGES_REQUESTED",
@@ -80,4 +80,81 @@ test("a partial GraphQL response cannot pass", () => {
 	for (const data of [{}, { ...valid, errors: [{}] }, { data: { repository: { pullRequest: { headRefOid: revision.head } } } }]) {
 		expect(() => readSnapshot(JSON.stringify(data))).toThrow("Incomplete");
 	}
+});
+
+function pages() {
+	const first = snapshot();
+	const next = snapshot();
+	for (const pr of [first, next]) {
+		const start = pr === first ? 0 : 100;
+		const ids = Array.from({ length: start ? 1 : 100 }, (_, i) => String(i + start));
+		pr.reviewThreads = {
+			totalCount: 101, pageInfo: { hasNextPage: !start, endCursor: start ? null : "t1" },
+			nodes: ids.map(id => ({ id, isResolved: true })),
+		};
+		pr.latestOpinionatedReviews = {
+			totalCount: 101, pageInfo: { hasNextPage: !start, endCursor: start ? null : "r1" },
+			nodes: ids.map(id => ({ ...review(start ? revision.head : revision.base), id })),
+		};
+	}
+	return [first, next];
+}
+
+async function fetchPages(...pages: Snapshot[]) {
+	const calls: string[][] = [];
+	const result = await fetchSnapshot(revision, undefined, async args => {
+		calls.push(args);
+		return JSON.stringify({ data: { repository: { pullRequest: pages.shift() } } });
+	});
+	return { result, calls };
+}
+
+test("a current approval and unresolved feedback can each be on the second page", async () => {
+	const [first, next] = pages();
+	const { result, calls } = await fetchPages(first, next);
+	expect(calls).toHaveLength(2);
+	expect(calls[1]).toContain("threads=t1");
+	expect(calls[1]).toContain("reviews=r1");
+	expect(result.reviewThreads.nodes).toHaveLength(101);
+	expect(check(result, true)).toEqual([]);
+	next.reviewThreads.nodes[0].isResolved = false;
+	expect(check((await fetchPages(first, next)).result).join()).toContain("threads");
+	next.reviewThreads.nodes[0].isResolved = true;
+	next.latestOpinionatedReviews.nodes[0].state = "CHANGES_REQUESTED";
+	expect(check((await fetchPages(first, next)).result).join()).toContain("contested");
+});
+
+test("the two review connections finish independently", async () => {
+	for (const field of ["latestOpinionatedReviews", "reviewThreads"] as const) {
+		const [first, next] = pages();
+		for (const item of [first, next]) {
+			item[field].nodes = [];
+			item[field].pageInfo.hasNextPage = false;
+			item[field].totalCount = 0;
+		}
+		const { result, calls } = await fetchPages(first, next);
+		expect(calls).toHaveLength(2);
+		expect(result[field].nodes).toEqual([]);
+		expect(check(result)).toEqual([]);
+	}
+});
+
+test("pagination rejects a changed target, incomplete results and repeated pages", async () => {
+	for (const change of [
+		{ baseRefName: "release" }, { baseRefOid: revision.head }, { headRefOid: revision.base }, { state: "CLOSED" },
+	]) {
+		const [first, next] = pages();
+		await expect(fetchPages(first, Object.assign(next, change))).rejects.toThrow("changed");
+	}
+	const [first, next] = pages();
+	await expect(fetchPages(first, first)).rejects.toThrow();
+	first.reviewThreads.pageInfo.endCursor = null;
+	await expect(fetchPages(first, next)).rejects.toThrow();
+	first.reviewThreads.pageInfo.endCursor = "t1";
+	next.latestOpinionatedReviews.nodes[0].id = "1";
+	await expect(fetchPages(first, next)).rejects.toThrow();
+	next.latestOpinionatedReviews.nodes.length = 0;
+	await expect(fetchPages(first, next)).rejects.toThrow();
+	next.latestOpinionatedReviews.totalCount = 100;
+	await expect(fetchPages(first, next)).rejects.toThrow();
 });

@@ -1,10 +1,15 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
+reports=""
+if (( $# )); then
+  [[ $# == 2 && $1 == --reports && $2 == /* && -d $2 ]] || { echo "Usage: scripts/validate [--reports ABSOLUTE_DIR]" >&2; exit 2; }
+  reports=$2
+fi
 git diff --check
 git diff --cached --check
 python3 scripts/check-public-safety --index
 python3 scripts/check-public-safety --worktree
 bun scripts/check-skills.ts
-bun test pi/tests
-bun test agentic skills scripts
+bun test pi/tests ${reports:+--reporter=junit "--reporter-outfile=$reports/pi.xml"}
+bun test agentic skills scripts ${reports:+--reporter=junit "--reporter-outfile=$reports/core.xml"}

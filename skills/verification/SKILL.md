@@ -5,13 +5,13 @@ description: Verify a behavior change, debug a failure, check a removal or UI in
 
 # Verification
 
-Start with what the user should be able to observe. Read the repository's instructions and existing checks. A one-line fix may need only a direct read and a diff. A risky migration deserves an isolated rehearsal, failure case and demonstrated recovery.
+Start with what the user should be able to observe. Read the applicable repository instructions, including any `verify-*` skill, and find the command that reaches the behavior. A one-line fix may need only a direct read and a diff. A risky migration deserves an isolated rehearsal, failure case and demonstrated recovery.
 
 ## Establish the outcome
 
 Recover decisions across turns. Include earlier commitments still in force, explicit removals, corrections and exclusions. A suggestion stays a suggestion until accepted. For each important promise, identify what would expose a plausible partial implementation. Keep this in working context or an existing plan.
 
-Inspect the implementation and its callers. Reproduce the reported symptom with the original input where safe. Narrow the failure by changing one variable at a time. Use a small disposable prototype when the uncertainty is empirical.
+Inspect the implementation and its callers. Reproduce the reported symptom with the original input where safe. When extending an interface, run previously valid inputs that resemble the new syntax against both versions. Preserve their meaning unless the user agreed to a change. Narrow the failure by changing one variable at a time. Use a small disposable prototype when the uncertainty is empirical.
 
 ## Exercise and repair
 
@@ -19,7 +19,7 @@ Inspect the implementation and its callers. Reproduce the reported symptom with 
 2. Correct the cause. Run the same input through the new implementation. Inspect outputs, exit status and side effects independently. Diagnose failures, repair and repeat. Change approach when another identical attempt would teach nothing.
 3. Drive the real entry point and its affected neighbors. For a UI, reproduce the interaction in the application, inspect the rendered result before and after, and check relevant sizes, input methods and failure states. Use private screenshots or recordings when useful. Compilation alone cannot show that an interaction works.
 4. For removal, inspect shipped files, discovery, registration, dependencies, documentation and tests. Rehearse upgrades as well as a fresh installation. Check absence in the installed result and preservation of unrelated state. For installers, isolate inherited paths and compare unmanaged files and backups after every step.
-5. Verify the final integrated tree with the repository's canonical command. Rerun affected checks after changes. Compare the entire delivery against the agreement, including earlier commits and generated or installed outputs. Close remaining gaps within scope.
+5. Run the canonical command and any exercise you created or repaired on the final tree. Confirm the intended cases actually ran. An empty selection or a syntax check alone proves no behavior. Rerun affected checks after changes. Compare the entire delivery against the agreement, including earlier commits and generated or installed outputs. Close remaining gaps within scope.
 
 For measurements, [time the command](references/command-benchmarks.md) and [explain the number](references/explain-the-number.md). For regression design, [test behavior](references/test-behavior-not-implementation.md).
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 import { parseArgs } from "node:util";
-import { blockers, queryArgs, readSnapshot } from "./ready.ts";
-import { gate, githubSlug, inspectPatch, ledgerPath, POLICY_PATHS, readLedger, record, rejectDuplicates, run, SHA, VERDICTS, type Verdict } from "./verify.ts";
+import { blockers, fetchSnapshot } from "./ready.ts";
+import { gate, githubSlug, inspectPatch, ledgerPath, KIT_POLICY, POLICY_PATHS, readLedger, record, rejectDuplicates, run, SHA, VERDICTS, type Verdict } from "./verify.ts";
 
 const usage = `Usage: agentic verify <command> PR [options]
   status PR
@@ -16,6 +16,8 @@ Use --no-ci only after confirming this repository has no CI for the change.
 A countersign needs a blocked verdict and the user's explicit review of the same patch.
 Policy paths require a countersign (case-insensitive, * within a segment):
   ${POLICY_PATHS.join("\n  ")}
+In Agent Kit also protect:
+  ${KIT_POLICY.join("\n  ")}
 No command authorizes publication or landing.`;
 
 function parse(args: string[]) {
@@ -37,7 +39,7 @@ function parse(args: string[]) {
 	return { command, pr: Number(number), ...values };
 }
 
-function verify(options: ReturnType<typeof parse>) {
+async function verify(options: ReturnType<typeof parse>) {
 	const { command, pr, head: expected, risk, verdict, evidence, patch: approved } = options;
 	const git = (...args: string[]) => run("git", args).toString().trim();
 	const repo = githubSlug(git("remote", "get-url", "origin"));
@@ -54,7 +56,8 @@ function verify(options: ReturnType<typeof parse>) {
 	if (after.headRefOid !== head || after.baseRefOid !== base || after.baseRefName !== target || after.state !== state) {
 		throw new Error("PR changed while reading the diff. Fetch the current revisions and recheck.");
 	}
-	const high = risk === "high" || paths.some(p => /^agentic\/tools\/(git-guard|rulesets)(\/|$)/i.test(p));
+	const high = risk === "high" || paths.some(p =>
+		/^(agentic\/tools\/(git-guard|rulesets)(\/|$)|opencode\/git-guard\.ts$|pi\/extensions\/git-interceptor\.ts$)/i.test(p));
 	console.log(`${repo}#${pr} ${state} head ${head} base ${target} ${base} patch ${patch}`);
 	if (policy.length) console.log("Verification policy changed", policy.slice(0, 3).join(", "));
 	if (command === "record") {
@@ -66,7 +69,7 @@ function verify(options: ReturnType<typeof parse>) {
 	const local = gate(revision, entry, !!policy.length);
 	console.log("Local evidence", local.state, local.verdict ?? "", high || policy.length ? "high" : local.risk);
 	if (command === "status") return local.state === "pass" ? 0 : 1;
-	const snapshot = readSnapshot(run("gh", queryArgs(repo, pr)).toString());
+	const snapshot = await fetchSnapshot(revision);
 	const reasons = blockers(revision, local, snapshot, { high, noCI: options["no-ci"] });
 	if (readLedger(file, revision)?.id !== entry?.id) reasons.push("local evidence changed");
 	if (reasons.length) throw new Error(reasons.join(", "));
@@ -85,7 +88,7 @@ if (process.argv[2] === "--help") {
 		process.exit(2);
 	}
 	try {
-		process.exitCode = verify(opts);
+		process.exitCode = await verify(opts);
 	} catch (error) {
 		console.error("verify:", (error as Error).message);
 		process.exitCode = 1;

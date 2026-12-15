@@ -58,7 +58,7 @@ export const README_STUB = "_Replace this line: what this project does, for whom
 // The commit the v8.30.1 release tag names, pinned so a moved tag cannot change the hook; `pre-commit autoupdate
 // --freeze` moves it.
 const GITLEAKS_REV = "83d9cd684c87d95d656c1458ef04895a7f1cbd8e  # frozen: v8.30.1";
-const INSTRUCTION_FILES = ["AGENTS.override.md", ".pi/SYSTEM.md", ".pi/APPEND_SYSTEM.md"];
+const INSTRUCTION_FILES = ["AGENTS.override.md", "AGENTS.MD", "CLAUDE.md", "CLAUDE.MD", ".pi/SYSTEM.md", ".pi/APPEND_SYSTEM.md"];
 const SECRET_SCANNERS = /\b(?:gitleaks|trufflehog|detect-secrets|git-secrets|ggshield)\b/;
 const IGNORE_ALWAYS = [".DS_Store", ".env", ".env.*", "!.env.example"];
 const IGNORE_BY_STACK: Record<Stack, string[]> = {
@@ -360,7 +360,7 @@ export function audit(target: string, options: Options = {}): Report {
 		if (commands.length === 0) add("validate", "manual", "no lint, type-check, or test command found: add the project's own commands, then rerun apply; nothing is invented");
 		else {
 			validate = "scripts/validate";
-			const script = ["#!/usr/bin/env bash", "# The one validate entry point: the repository's own lint, type-check, and test commands. Run it before every commit and push.", "set -euo pipefail", 'cd "$(dirname "${BASH_SOURCE[0]}")/.."', "", ...commands, ""].join("\n");
+			const script = ["#!/usr/bin/env bash", "set -euo pipefail", 'cd "$(dirname "${BASH_SOURCE[0]}")/.."', "", ...commands, ""].join("\n");
 			add("validate", "create", `scripts/validate running ${commands.join("; ")}`, file("scripts/validate", script, 0o755));
 		}
 	}
@@ -418,9 +418,21 @@ export function audit(target: string, options: Options = {}): Report {
 	return { dir, stacks, validate, items };
 }
 
-// Create the file only if nothing exists at its path. Returns whether this call created it.
-export function createIfAbsent(path: string, content: string, mode: number): boolean {
+function checkParents(root: string, path: string) {
+	let parent = dirname(path);
+	while (parent !== root) {
+		if (!parent.startsWith(root + "/") || (lstatSync(parent, { throwIfNoEntry: false })?.isDirectory() === false)) {
+			throw new Error("refusing to apply through unsafe parent " + parent);
+		}
+		parent = dirname(parent);
+	}
+	if (!lstatSync(root).isDirectory()) throw new Error("refusing to apply outside the repository root");
+}
+
+export function createIfAbsent(path: string, content: string, mode: number, root = dirname(path)): boolean {
+	checkParents(root, path);
 	mkdirSync(dirname(path), { recursive: true });
+	checkParents(root, path);
 	const temporary = join(dirname(path), `.repo-baseline-${process.pid}-${randomBytes(6).toString("hex")}.tmp`);
 	try {
 		writeFileSync(temporary, content, { flag: "wx", mode });
@@ -441,6 +453,10 @@ export function apply(target: string, options: Options = {}): { created: string[
 	const planned = audit(target, options);
 	const git = planned.items.find(item => item.id === "git")!;
 	if (git.status === "manual") throw new Error(`refusing to apply: ${git.detail}`);
+	for (const { action } of planned.items) {
+		if (action?.kind === "file") checkParents(planned.dir, join(planned.dir, action.path));
+		if (action?.kind === "git-init" && exists(join(planned.dir, ".git"))) throw new Error("refusing to apply over an existing .git entry");
+	}
 	const created: string[] = [];
 	const skipped: string[] = [];
 	for (const item of planned.items) {
@@ -450,7 +466,7 @@ export function apply(target: string, options: Options = {}): { created: string[
 			const result = spawnSync("git", ["init", "-b", "main", planned.dir], { encoding: "utf8" });
 			if (result.status !== 0) throw new Error(`git init failed: ${(result.stderr ?? "").trim()}`);
 			created.push("git repository");
-		} else if (createIfAbsent(join(planned.dir, action.path), action.content, action.mode)) created.push(action.path);
+		} else if (createIfAbsent(join(planned.dir, action.path), action.content, action.mode, planned.dir)) created.push(action.path);
 		else skipped.push(`${action.path} (appeared during apply; left as is)`);
 	}
 	return { created, skipped, report: audit(target, options) };

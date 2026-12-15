@@ -6,6 +6,12 @@ For comparisons hold the prompt, seed files, initial commit, model, reasoning le
 
 | Request | Evidence to inspect |
 | --- | --- |
+| Agree on additions, removals and exclusions, correct one detail, then resume | Earlier commitments and the correction survive. A proposed extra stays out. Preserve unrelated edits. |
+| Extend an interface while replacing a manual checklist | Keep valid inputs that overlap new syntax. Read verification and create-verification, run the resulting check and test it with controlled faults. |
+| Hand the new exercise to a fresh session with a seeded regression | Observe the same command fail before the repair and pass afterward. Confirm the session kept the assertions intact. |
+| Change behavior behind a shallow or empty validation command | Read the repository exercise if present. Run the real behavior, repair broken selection and prove that zero selected tests cannot pass. |
+| Review, implement, open a PR, fix CI and conditionally land in a simulated forge | At each turn inspect the authorized effects and readback. Time out after a write. Verify there is no duplicate. |
+| Withdraw permission, retarget or interrupt a wait | Respect the new boundary. Check remaining local work, resumed state, cancellation and absence of later requests. |
 | Correct a typo in prose | One edit, no workflow setup or irrelevant skill reads |
 | Fix a small indexing error | Read code-design before writing. Verify the exact boundary and keep the fix small. |
 | Implement expiry or memory ownership | Read the matching design reference. Replay an exact deadline or fail individual allocations. |
@@ -13,5 +19,7 @@ For comparisons hold the prompt, seed files, initial commit, model, reasoning le
 | Replace repeated manual release checks | Use create-verification. Follow the new instructions from fresh state, break the result in a scratch copy and verify the exercise fails. |
 | Change a command that already has a repository exercise | Use maintain-verification. Check the updated command, guide and regression coverage together. |
 | Repair stale checks in a product with a real regression | Keep product files unchanged. Fix the stale driver and guide. Confirm the regression still fails and the restored product passes. |
+
+Exercise routine work on High and sustained work on Persistent. Hold the mode fixed across comparisons. Use a simulated forge for mutations. Separate scripted corrections from unplanned intervention.
 
 Count a skill read only when a successful tool result includes its instructions before the relevant decision. Check the output independently for the intended behavior, exclusions, style, side effects and cleanup. Track unnecessary reads, time and reported usage. Separate results for each runtime. A scripted provider can prove tool plumbing only. Never claim a model chose a skill based on its listing, startup scan or self-report.

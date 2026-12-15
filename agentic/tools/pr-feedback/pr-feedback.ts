@@ -32,18 +32,21 @@ export interface Runner {
 export function commandEnvironment(base: Readonly<Record<string, string | undefined>>): Record<string, string> {
 	const environment: Record<string, string> = {};
 	for (const [key, value] of Object.entries(base)) if (value !== undefined && key !== "GH_FORCE_TTY") environment[key] = value;
+	environment.GH_HOST = "github.com";
 	environment.NO_COLOR = "1";
 	environment.CLICOLOR_FORCE = "0";
 	environment.GH_PROMPT_DISABLED = "1";
 	return environment;
 }
 
-export function processRunner(cwd: string): Runner {
+export function processRunner(cwd: string, signal?: AbortSignal): Runner {
 	const env = commandEnvironment(process.env);
 	const run = (command: string, args: readonly string[], timeoutMs: number) =>
-		new Promise<RunResult>((resolve) => {
-			const options = { cwd, encoding: "utf8" as const, shell: false, timeout: timeoutMs, maxBuffer: 64_000_000, env };
+		new Promise<RunResult>((resolve, reject) => {
+			signal?.throwIfAborted();
+			const options = { cwd, signal, killSignal: "SIGKILL" as const, encoding: "utf8" as const, shell: false, timeout: timeoutMs, maxBuffer: 64_000_000, env };
 			execFile(command, [...args], options, (error, stdout, stderr) => {
+				if (signal?.aborted) return reject(signal.reason);
 				if (error) resolve({ ok: false, error: (stderr || stdout).trim() || error.message });
 				else resolve({ ok: true, stdout });
 			});
@@ -184,9 +187,12 @@ export async function collectPrFeedback(runner: Runner, options: CollectOptions)
 	if (!found.ok) return { ok: false, stage: "find", error: found.error };
 	const number = found.value;
 
-	const view = await ghJson<PrView>(runner, ["pr", "view", String(number), "--repo", repo, "--json", PR_VIEW_FIELDS]);
+	const view = await ghJson<PrView>(runner, ["pr", "view", String(number), "--repo", "github.com/" + repo, "--json", PR_VIEW_FIELDS]);
 	if (!view.ok) return { ok: false, stage: "read", error: view.error };
 	const pr = view.value;
+	if (pr.number !== number || pr.url?.toLowerCase() !== `https://github.com/${repo.toLowerCase()}/pull/${number}`) {
+		return { ok: false, stage: "read", error: "GitHub returned a different PR target" };
+	}
 	if (!/^[0-9a-f]{40}$/.test(pr.headRefOid)) return { ok: false, stage: "read", error: `unexpected head SHA "${pr.headRefOid}"` };
 
 	const [threadsAll, reviews, comments, checkRuns, statuses, files] = await Promise.all([
@@ -202,8 +208,8 @@ export async function collectPrFeedback(runner: Runner, options: CollectOptions)
 	const failedRuns = checkRuns.items.filter((check) => check.outcome === "failure");
 	const annotations = options.includeAnnotations ? await collectAnnotations(runner, repo, failedRuns, options.limit) : { items: [], total: null, truncated: false, error: null };
 
-	const fields = ["headRefOid", "baseRefOid", "headRefName", "baseRefName", "state", "isDraft", "reviewDecision", "changedFiles"] as const;
-	const after = await ghJson<PrView>(runner, ["pr", "view", String(number), "--repo", repo, "--json", fields.join(",")]);
+	const fields = ["number", "url", "headRefOid", "baseRefOid", "headRefName", "baseRefName", "state", "isDraft", "reviewDecision", "changedFiles"] as const;
+	const after = await ghJson<PrView>(runner, ["pr", "view", String(number), "--repo", "github.com/" + repo, "--json", fields.join(",")]);
 	if (!after.ok) return { ok: false, stage: "read", error: after.error };
 	if (fields.some(field => after.value[field] !== pr[field])) {
 		return { ok: false, stage: "read", error: "PR changed while retrieving feedback. Read the current revision again." };
@@ -213,7 +219,7 @@ export async function collectPrFeedback(runner: Runner, options: CollectOptions)
 	const checks = [...checkRuns.items, ...statuses.items];
 	const signals: Signals = {
 		merge,
-		unresolvedThreads: threadsAll.items.filter((thread) => !thread.isResolved && !thread.isOutdated).length,
+		unresolvedThreads: threadsAll.items.filter((thread) => !thread.isResolved).length,
 		failingChecks: checks.filter((check) => check.outcome === "failure").length,
 		pendingChecks: checks.filter((check) => check.outcome === "pending").length,
 		unknown: unknownFields(facts, merge, { "review threads": threadsAll, "check runs": checkRuns, "commit statuses": statuses, "changed files": files }),
@@ -266,7 +272,7 @@ async function detectPr(runner: Runner, repo: string, repoExplicit: boolean): Pr
 	}
 	if (branch.length === 0) return notFound("");
 	// `gh pr list --head` matches the branch name in every fork; keep only heads in this repository.
-	const listed = await ghJson<ListedPr[]>(runner, ["pr", "list", "--repo", repo, "--head", branch, "--state", "open", "--limit", String(LISTED_PRS_MAX), "--json", "number,isCrossRepository,headRepositoryOwner"]);
+	const listed = await ghJson<ListedPr[]>(runner, ["pr", "list", "--repo", "github.com/" + repo, "--head", branch, "--state", "open", "--limit", String(LISTED_PRS_MAX), "--json", "number,isCrossRepository,headRepositoryOwner"]);
 	if (!listed.ok) return notFound(` (${listed.error})`);
 	const owner = repo.split("/")[0].toLowerCase();
 	const own = listed.value.filter((pr) => !pr.isCrossRepository && pr.headRepositoryOwner?.login?.toLowerCase() === owner);
@@ -282,7 +288,7 @@ async function detectPr(runner: Runner, repo: string, repoExplicit: boolean): Pr
 type Json<T> = { ok: true; value: T } | { ok: false; error: string };
 
 async function ghJson<T>(runner: Runner, args: string[]): Promise<Json<T>> {
-	const result = await runner.gh(args);
+	const result = await runner.gh(args[0] === "api" ? [...args, "--hostname", "github.com"] : args);
 	if (!result.ok) return result;
 	if (result.stdout.trim() === "") return { ok: false, error: `gh ${args.slice(0, 2).join(" ")} returned no output` };
 	try {
@@ -863,7 +869,7 @@ function threadLines(feedback: Feedback, limit: number): string[] {
 		}
 	}
 	lines.push(...moreLine(Math.min(items.length, limit), items.length, limit));
-	if (hidden > 0) lines.push(`${hidden} resolved or outdated thread(s) not shown.`);
+	if (hidden > 0) lines.push(`${hidden} resolved or outdated thread(s) not shown. Use --include-outdated to inspect older unresolved threads.`);
 	return lines;
 }
 

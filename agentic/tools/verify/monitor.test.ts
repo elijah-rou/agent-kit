@@ -70,3 +70,22 @@ test("a second repository or head cannot redirect a watch", () => {
 	const run = spawnSync(process.execPath, [feedback, "7", "--repo", revision.repo, "--repo", "other/app"], { env: { PATH: "/nonexistent" } });
 	expect(run.status).toBe(2);
 });
+
+test("a full watch binds the destination even when the head stays the same", async () => {
+	const expected = parse([...args, "--base", "main"]);
+	const changed = snapshot({ ...revision, target: "release" });
+	expect(outcome(expected, changed)).toBe("changed");
+	expect(outcome({ ...target, checksOnly: true }, changed)).toBe("passed");
+	expect(() => parse([...args, "--base", "main", "--base", "release"])).toThrow();
+	expect(() => parse([...args, "--base", "main", "--checks-only"])).toThrow();
+	for (const change of [{ baseRefName: "release" }, { baseRefOid: revision.head }]) {
+		const first = snapshot();
+		first.commits.nodes[0].commit.statusCheckRollup!.state = "PENDING";
+		const queue = [first, Object.assign(snapshot(), change)];
+		const event = await watch(target, new AbortController().signal, {
+			now: () => 0, read: async () => queue.shift()!, wait: async () => {},
+		});
+		expect(event).toMatchObject({ result: "changed", observedHead: revision.head, observedBase: change.baseRefName ?? "main" });
+		expect(queue).toHaveLength(0);
+	}
+});

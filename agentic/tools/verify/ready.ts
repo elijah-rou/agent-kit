@@ -1,22 +1,24 @@
+import { execFile } from "node:child_process";
+import { isDeepStrictEqual, promisify } from "node:util";
 import type { Check, Revision } from "./verify.ts";
 
 export const readinessQuery = `
-query($owner:String!, $repo:String!, $number:Int!) {
+query($owner:String!, $repo:String!, $number:Int!, $reviews:String, $threads:String) {
   repository(owner:$owner, name:$repo) {
     pullRequest(number:$number) {
-      state isDraft headRefOid baseRefOid baseRefName mergeStateStatus reviewDecision author { login }
+      state updatedAt isDraft headRefOid baseRefOid baseRefName mergeStateStatus reviewDecision author { login }
       commits(last:1) { nodes { commit { oid statusCheckRollup { state contexts { totalCount } } } } }
-      latestOpinionatedReviews(first:100) {
-        pageInfo { hasNextPage }
-        nodes { state author { login __typename } commit { oid } }
+      latestOpinionatedReviews(first:100, after:$reviews) {
+        totalCount pageInfo { hasNextPage endCursor }
+        nodes { id state author { login __typename } commit { oid } }
       }
-      reviewThreads(first:100) { pageInfo { hasNextPage } nodes { isResolved } }
+      reviewThreads(first:100, after:$threads) { totalCount pageInfo { hasNextPage endCursor } nodes { id isResolved } }
     }
   }
 }
 `;
 
-type Page<T> = { pageInfo: { hasNextPage: boolean }; nodes: T[] };
+type Page<T> = { totalCount: number; pageInfo: { hasNextPage: boolean; endCursor: string | null }; nodes: (T & { id: string })[] };
 type Review = { state: string; author: { login: string; __typename: string } | null; commit: { oid: string } | null };
 
 export interface Snapshot {
@@ -46,6 +48,60 @@ export function readSnapshot(text: string): Snapshot {
 		!Array.isArray(pr.commits?.nodes) || !Array.isArray(pr.reviewThreads?.nodes) ||
 		!Array.isArray(pr.latestOpinionatedReviews?.nodes)) throw new Error("Incomplete GitHub response");
 	return pr;
+}
+
+const execute = promisify(execFile);
+
+async function github(args: string[], signal?: AbortSignal) {
+	const { stdout } = await execute("gh", args, { signal, timeout: 30_000, killSignal: "SIGKILL" });
+	return stdout;
+}
+
+function validatePage(page: Page<unknown>) {
+	const { nodes, totalCount, pageInfo } = page;
+	if (!Number.isSafeInteger(totalCount) || totalCount < nodes.length || pageInfo?.hasNextPage !== (nodes.length < totalCount)
+		|| (pageInfo.hasNextPage && (!nodes.length || !pageInfo.endCursor))
+		|| nodes.some(node => !node?.id) || new Set(nodes.map(node => node.id)).size !== nodes.length) {
+		throw new Error("Incomplete or repeated GitHub review data");
+	}
+}
+
+export async function fetchSnapshot({ repo, pr, checksOnly }: { repo: string; pr: number; checksOnly?: boolean },
+	signal?: AbortSignal, read = github) {
+	const args = queryArgs(repo, pr);
+	const query = async (cursors: string[]) => {
+		signal?.throwIfAborted();
+		return readSnapshot(await read([...args, ...cursors], signal));
+	};
+	const first = await query([]);
+	if (checksOnly) return first;
+	const { latestOpinionatedReviews: reviews, reviewThreads: threads, ...metadata } = first;
+	const seen = new Set<string>();
+	for (;;) {
+		validatePage(reviews);
+		validatePage(threads);
+		const cursors: string[] = [];
+		for (const [key, page] of Object.entries({ reviews, threads })) {
+			if (!page.pageInfo.hasNextPage) continue;
+			const cursor = key + "=" + page.pageInfo.endCursor;
+			if (seen.has(cursor)) throw new Error("Repeated GitHub page cursor");
+			seen.add(cursor);
+			cursors.push("-f", cursor);
+		}
+		if (!cursors.length) return first;
+		const { latestOpinionatedReviews, reviewThreads, ...next } = await query(cursors);
+		if (!isDeepStrictEqual(metadata, next)) throw new Error("PR changed during pagination");
+		appendPage(reviews, latestOpinionatedReviews);
+		appendPage(threads, reviewThreads);
+	}
+}
+
+function appendPage<T>(all: Page<T>, page: Page<T>) {
+	if (all.totalCount !== page.totalCount) throw new Error("Review count changed during pagination");
+	if (!all.pageInfo.hasNextPage) return;
+	if (!page.nodes.length) throw new Error("Missing GitHub review page");
+	all.nodes.push(...page.nodes);
+	all.pageInfo = page.pageInfo;
 }
 
 export function checks(expected: string, pr: Snapshot) {

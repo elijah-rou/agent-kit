@@ -11,7 +11,7 @@ Use a clean, trusted base checkout for the verifier. Create a detached Git workt
 .agents/skills/verify-agent-kit/scripts/verify-kit --checkout PATH
 ```
 
-The runner checks both revisions and clean trees before and after. It uses temporary state, checks public entry points and executes the candidate's validation. Save stdout as a private receipt outside the checkout. A successful run covers these exercises only. Never let a changed verifier certify its own policy.
+The runner checks both revisions and clean trees before and after. It uses temporary state, checks public entry points and runs the trusted skill and public-safety checks on the candidate. Set both installed Pi runtime paths from [the repository guide](../../../AGENTS.md). The runner checks the candidate’s test reports against tracked suites, rejects missing, empty or skipped coverage and independently reruns the suites when the validation driver changed. Save stdout as a private receipt outside the checkout. A successful run covers these exercises only. Never let a changed verifier certify its own policy.
 
 - Compare shipped instructions and resources with the agreement. Check loaded profiles in temporary homes using the installed clients. Follow the [skill trials](references/skill-trials.md) for changes to automatic selection. Report actual reads and behavior separately from discovery.
 - For OpenCode, use an isolated home, an offline Responses fixture and the real CLI in standalone mode. Inspect the sent model, reasoning effort, instructions and skill catalog. Request each skill, permit an ordinary shell read and deny a hook bypass. Inspect the returned skill bodies and filesystem effects. Keep existing user config and provider credentials out of the fixture.

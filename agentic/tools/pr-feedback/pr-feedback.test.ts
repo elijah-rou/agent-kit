@@ -122,7 +122,7 @@ describe("review threads", () => {
 		expect(feedback.readiness).toBe("needs local changes: unresolved review threads");
 	});
 
-	test("resolved and outdated threads are hidden unless asked for, and only current unresolved ones block", async () => {
+	test("display filters never clear unresolved threads", async () => {
 		const fixture: Fixture = {
 			reviewThreads: {
 				"": connection([
@@ -135,7 +135,8 @@ describe("review threads", () => {
 		const hidden = await collect(fakeRunner(fixture));
 		expect(hidden.threads.items.map((item) => item.id)).toEqual(["open"]);
 		expect(hidden.threads.hidden).toBe(2);
-		expect(hidden.blockers).toEqual(["1 unresolved review thread(s)"]);
+		expect(hidden.blockers).toEqual(["2 unresolved review thread(s)"]);
+		expect(renderText(hidden, { limit: 80, includeAnnotations: true })).toContain("--include-outdated");
 		expect(renderText(hidden, { limit: 80, includeAnnotations: true })).toContain("2 resolved or outdated thread(s) not shown.");
 
 		const resolvedRunner = fakeRunner({ ...fixture, threadComments: { "resolved:never": connection([], { total: 9 }) } });
@@ -148,8 +149,10 @@ describe("review threads", () => {
 		expect(graphqlCalls(runner.calls, "node(id: $id)")).toEqual([]);
 
 		const onlyStale = await collect(fakeRunner({ reviewThreads: { "": connection([thread("outdated", { isOutdated: true }), thread("resolved", { isResolved: true })]) } }));
-		expect(onlyStale.blockers).toEqual([]);
-		expect(onlyStale.readiness).toBe("ready: approved and no blockers found");
+		expect(onlyStale.blockers).toEqual(["1 unresolved review thread(s)"]);
+		expect(onlyStale.readiness).toContain("unresolved");
+		const shown = await collect(fakeRunner({ reviewThreads: { "": connection([thread("old", { isOutdated: true })]) } }), { includeOutdated: true });
+		expect(shown.blockers).toEqual(onlyStale.blockers);
 	});
 });
 
@@ -288,7 +291,7 @@ describe("finding the pull request", () => {
 	test("with a repository, a fork's PR from a same-named branch is never picked", async () => {
 		const runner = fakeRunner({ listed: [fork(99), own(7, "O")] });
 		expect((await collect(runner, { number: undefined })).number).toBe(7);
-		expect(runner.calls).toContainEqual(["pr", "list", "--repo", "o/r", "--head", "feature", "--state", "open", "--limit", String(PAGE_SIZE * MAX_PAGES), "--json", "number,isCrossRepository,headRepositoryOwner"]);
+		expect(runner.calls).toContainEqual(["pr", "list", "--repo", "github.com/o/r", "--head", "feature", "--state", "open", "--limit", String(PAGE_SIZE * MAX_PAGES), "--json", "number,isCrossRepository,headRepositoryOwner"]);
 		const onlyForks = await collectPrFeedback(fakeRunner({ listed: [fork(99), fork(98, "o-fork")] }), { ...defaults, number: undefined });
 		expect(onlyForks).toEqual({ ok: false, stage: "find", error: 'no pull request found for branch "feature" in o/r (ignored 2 from other repositories); pass a PR number or URL' });
 	});
@@ -368,8 +371,23 @@ describe("text output", () => {
 		expect(short).not.toContain("Text output cut");
 	});
 
+	test("every read stays on the requested GitHub host, repository and PR", async () => {
+		const runner = fakeRunner({ reviewThreads: { "": connection([thread("T1")]) } });
+		await collect(runner);
+		for (const args of runner.calls) {
+			if (args[0] === "api") expect(args[args.indexOf("--hostname") + 1]).toBe("github.com");
+			if (args[0] === "pr") expect(args[args.indexOf("--repo") + 1]).toBe("github.com/o/r");
+		}
+		for (const url of ["https://elsewhere.invalid/o/r/pull/7", "https://github.com/o/other/pull/7", "https://github.com/o/r/pull/8"]) {
+			const redirected = fakeRunner({ pr: { url } });
+			expect((await collectPrFeedback(redirected, defaults)).ok).toBe(false);
+			expect(redirected.calls).toHaveLength(1);
+			expect((await collectPrFeedback(fakeRunner({ changes: { url } }), defaults)).ok).toBe(false);
+		}
+	});
+
 	test("gh runs without colour, a forced TTY, or prompts", () => {
-		expect(commandEnvironment({ PATH: "/bin", GH_FORCE_TTY: "1", CLICOLOR_FORCE: "1", NO_COLOR: undefined, GH_TOKEN: "kept" })).toEqual({ PATH: "/bin", GH_TOKEN: "kept", NO_COLOR: "1", CLICOLOR_FORCE: "0", GH_PROMPT_DISABLED: "1" });
+		expect(commandEnvironment({ PATH: "/bin", GH_HOST: "example.invalid", GH_FORCE_TTY: "1", CLICOLOR_FORCE: "1", NO_COLOR: undefined, GH_TOKEN: "kept" })).toEqual({ PATH: "/bin", GH_TOKEN: "kept", NO_COLOR: "1", CLICOLOR_FORCE: "0", GH_HOST: "github.com", GH_PROMPT_DISABLED: "1" });
 	});
 });
 

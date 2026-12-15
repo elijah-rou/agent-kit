@@ -3,6 +3,7 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writ
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { check } from "./check-skills.ts";
+import { spawnSync } from "node:child_process";
 
 const paths: string[] = [];
 afterEach(() => { for (const dir of paths.splice(0)) rmSync(dir, { recursive: true, force: true }); });
@@ -108,4 +109,24 @@ test("OpenCode exports only the expected model profile and guard", () => {
 	profile.providers.openai.models["gpt-6.3-astra"].settings.reasoningEffort = "medium";
 	writeFileSync(file, JSON.stringify(profile));
 	expect(() => check(root)).toThrow("OpenCode profile");
+});
+
+test("the trusted verifier rejects a missing report, a partial run and an empty selection", () => {
+	const root = mkdtempSync(join(tmpdir(), "verify-suites-"));
+	paths.push(root);
+	const report = join(root, "suite.xml");
+	const verifier = resolve(import.meta.dir, "../.agents/skills/verify-agent-kit/scripts/verify-kit");
+	const inspect = (...files: string[]) => spawnSync("python3", ["-c", [
+		"import sys, runpy, pathlib",
+		"read = runpy.run_path(sys.argv[1])['read_suite']",
+		"read(pathlib.Path(sys.argv[2]), set(sys.argv[3:]))",
+	].join("\n"), verifier, report, ...files], { encoding: "utf8" });
+	const selected = "scripts/opencode.test.ts";
+	expect(inspect(selected).stderr).toContain("Missing test report");
+	const run = spawnSync(process.execPath, ["test", selected, "--reporter=junit", "--reporter-outfile=" + report], { cwd: resolve(import.meta.dir, "..") });
+	expect(run.status).toBe(0);
+	expect(inspect(selected).status).toBe(0);
+	expect(inspect(selected, "scripts/check-skills.test.ts").stderr).toContain("Test selection changed");
+	writeFileSync(report, '<testsuites tests="0" skipped="0" failures="0"/>');
+	expect(inspect().stderr).toContain("Empty or incomplete report");
 });

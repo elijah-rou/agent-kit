@@ -34,8 +34,14 @@ const patterns = POLICY_PATHS.map(path => {
 	return new RegExp("^" + source + (path.endsWith("/") ? "(?:/|$)" : "$"), "i");
 });
 
-export function policyFiles(files: string[]) {
-	return files.filter(file => patterns.some(pattern => pattern.test(file)));
+export const KIT_POLICY = [
+	"AGENTS.md", "scripts/validate", "scripts/check-skills.ts", "scripts/check-public-safety",
+	".agents/skills/verify-agent-kit/scripts/verify-kit",
+];
+
+export function policyFiles(files: string[], kit = false) {
+	return files.filter(file => patterns.some(pattern => pattern.test(file))
+		|| (kit && KIT_POLICY.some(path => path.toLowerCase() === file.toLowerCase())));
 }
 
 export function githubSlug(remote: string) {
@@ -52,15 +58,20 @@ export function run(program: string, args: string[], input?: Buffer) {
 
 export function inspectPatch(base: string, head: string) {
 	if (!SHA.test(base) || !SHA.test(head)) throw new Error("Invalid PR revision");
-	const range = base + "..." + head;
-	const args = ["--no-replace-objects", "diff", "--no-ext-diff", "--no-textconv", "--no-color", "--no-renames"];
-	const diff = run("git", [...args, "--binary", "--full-index", "--src-prefix=a/", "--dst-prefix=b/", range, "--"]);
-	const ids = run("git", ["patch-id", "--verbatim"], diff).toString().trim().split("\n");
-	const patch = ids[0].split(" ")[0];
-	if (ids.length !== 1 || !SHA.test(patch)) throw new Error("Expected one nonempty PR patch");
-	const paths = run("git", [...args, "--name-only", "-z", range, "--"]).toString().split("\0").filter(Boolean);
-	if (!paths.length) throw new Error("Missing changed paths");
-	return { patch, policy: policyFiles(paths), paths };
+	const delta = run("git", ["--no-replace-objects", "diff", "--no-relative", "--raw", "-z", "--no-abbrev",
+		"--no-renames", "--no-ext-diff", "--no-textconv", "--ignore-submodules=none", "-O/dev/null", base + "..." + head, "--"]);
+	const fields = delta.toString().split("\0");
+	if (fields.pop() !== "" || !fields.length || fields.length % 2) throw new Error("Expected one nonempty PR patch");
+	const paths: string[] = [];
+	for (let i = 0; i < fields.length; i += 2) {
+		if (!/^:\d{6} \d{6} [a-f0-9]{40} [a-f0-9]{40} [ADMT]$/.test(fields[i]) || !fields[i + 1]) throw new Error("Invalid PR delta");
+		paths.push(fields[i + 1]);
+	}
+	const patch = run("git", ["hash-object", "--stdin"], delta).toString().trim();
+	if (!SHA.test(patch)) throw new Error("Invalid PR fingerprint");
+	const marker = ".agents/skills/verify-agent-kit/SKILL.md";
+	const kit = run("git", ["--no-replace-objects", "ls-tree", "--full-tree", "--name-only", base, "--", marker]).toString().trim() === marker;
+	return { patch, policy: policyFiles(paths, kit), paths };
 }
 
 export type Revision = { repo: string; pr: number; head: string; base: string; target: string; patch: string };

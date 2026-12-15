@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import subprocess
 import tempfile
+from xml.etree import ElementTree
 
 
 def require(condition, reason):
@@ -21,7 +22,26 @@ def clean(root):
     return git("rev-parse", "HEAD")
 
 
-def drive(root, scratch):
+def read_suite(report, expected):
+    require(report.is_file() and not report.is_symlink(), f"Missing test report {report.name}")
+    tree = ElementTree.parse(report).getroot()
+    require(tree.tag == "testsuites" and tree.get("failures") == tree.get("skipped") == "0",
+            f"Failed or skipped tests in {report.name}")
+    cases = []
+    files = set()
+    for suite in tree.findall("testsuite"):
+        path = suite.get("file")
+        tests = list(suite.iter("testcase"))
+        require(tests and len(tests) == int(suite.get("tests", 0)), f"Empty or incomplete suite {path}")
+        require(path not in files, f"Repeated suite {path}")
+        files.add(path)
+        cases.extend((path, item.get("classname"), item.get("name")) for item in tests)
+    require(cases and len(cases) == int(tree.get("tests", 0)), f"Empty or incomplete report {report.name}")
+    require(files == expected, f"Test selection changed in {report.name}: {files ^ expected}")
+    return sorted(cases)
+
+
+def drive(source, root, scratch):
     env = dict(PATH=os.environ["PATH"], HOME=str(scratch), TMPDIR=str(scratch),
                XDG_STATE_HOME=str(scratch / "state"), GIT_CONFIG_NOSYSTEM="1",
                GIT_CONFIG_GLOBAL=os.devnull, LANG="C", LC_ALL="C")
@@ -69,10 +89,28 @@ def drive(root, scratch):
     require(sorted((root / "skills").rglob("SKILL.md")) == [root / path / "SKILL.md" for path in exports],
             "Unexpected skill on disk")
     print("PASS shared instructions and deployed skill set")
-    result = run(root / "scripts/validate", cwd=root)
-    for line in result.splitlines():
-        if line.strip().endswith((" pass", " skip", " fail")):
-            print(line.strip())
+    run("bun", "-e", 'import {check} from "./scripts/check-skills.ts"; check(process.argv[1])', root, cwd=source)
+    run("python3", source / "skills/verification/scripts/scan-public-safety", "--repo", root, "--worktree")
+    print("PASS trusted skill and public-safety checks")
+
+    reports = scratch / "reports"
+    reports.mkdir()
+    validate = root / "scripts/validate"
+    changed = validate.read_bytes() != (source / "scripts/validate").read_bytes()
+    tracked = run("git", "ls-files", "-z", "*.test.*", cwd=root).split("\0")
+    run(validate, "--reports", reports, cwd=root)
+    for name, folders in [("pi", ["pi/tests"]), ("core", ["agentic", "skills", "scripts"])]:
+        expected = set()
+        for folder in folders:
+            matches = {path for path in tracked if path.startswith(folder + "/")}
+            require(matches, f"No tracked tests in {folder}")
+            expected.update(matches)
+        cases = read_suite(reports / f"{name}.xml", expected)
+        if changed:
+            independent = scratch / f"{name}.xml"
+            run("bun", "test", *folders, "--reporter=junit", f"--reporter-outfile={independent}", cwd=root)
+            require(cases == read_suite(independent, expected), f"Test selection differs in {name}")
+        print(f"PASS {name}: {len(cases)} tests across {len(expected)} files")
     print("PASS validation")
 
 
@@ -85,7 +123,7 @@ def main():
     print("Verifier", revisions[0], "candidate", revisions[1], flush=True)
     try:
         with tempfile.TemporaryDirectory(prefix="verify-kit-") as scratch:
-            drive(root, Path(scratch))
+            drive(source, root, Path(scratch))
     finally:
         require((clean(source), clean(root)) == revisions, "Revisions changed")
     print("PASS stable checkouts and cleanup")

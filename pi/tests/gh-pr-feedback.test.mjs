@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { setTimeout as wait } from "node:timers/promises";
 import vm from "node:vm";
 import test from "node:test";
 import * as core from "../../agentic/tools/pr-feedback/pr-feedback.ts";
@@ -35,9 +38,9 @@ function fakeRunner(cwds) {
   };
 }
 
-function loadTool() {
+function loadTool(runner) {
   const cwds = [];
-  const register = vm.runInNewContext(`${source}\nregister;`, { ...core, Type, processRunner: fakeRunner(cwds) });
+  const register = vm.runInNewContext(`${source}\nregister;`, { ...core, Type, processRunner: runner ?? fakeRunner(cwds) });
   const tools = new Map();
   register({ registerTool: (tool) => tools.set(tool.name, tool) });
   return { tool: tools.get("gh_pr_feedback"), cwds };
@@ -66,4 +69,54 @@ test("a missing PR and a negative number are tool errors", async () => {
   const negative = await tool.execute("id", { number: -3 }, undefined, undefined, { cwd: "/work" });
   assert.equal(negative.isError, true);
   assert.equal(negative.content[0].text, "gh_pr_feedback failed to read PR: -3 is not a PR number");
+});
+
+test("cancelling a Pi request stops the active read and skips follow-up calls", async () => {
+  const stop = new AbortController();
+  const calls = [];
+  const { tool } = loadTool((cwd, signal) => ({
+    async gh(args) {
+      calls.push(args);
+      stop.abort();
+      signal?.throwIfAborted();
+      return fakeRunner([])(cwd).gh(args);
+    },
+  }));
+  const result = await tool.execute("id", { number: 7, repo: "o/r" }, stop.signal, undefined, { cwd: "/work" });
+  assert.equal(calls.length, 1);
+  assert.equal(result.isError, true);
+  assert.match(result.content[0].text, /cancelled/i);
+  const runner = core.processRunner("/nonexistent", stop.signal);
+  await assert.rejects(runner.gh(["api", "graphql"]), { name: "AbortError" });
+  await assert.rejects(runner.git(["status"]), { name: "AbortError" });
+});
+
+test("an aborted process runner kills gh and refuses the next page", async () => {
+  const root = mkdtempSync(join(tmpdir(), "cancel-gh-"));
+  const calls = join(root, "calls");
+  const stop = new AbortController();
+  const original = process.env.PATH;
+  try {
+    writeFileSync(join(root, "gh"), "#!/bin/sh\necho $$ >> calls\nexec sleep 30\n", { mode: 0o755 });
+    process.env.PATH = root + ":" + original;
+    const runner = core.processRunner(root, stop.signal);
+    process.env.PATH = original;
+    const pending = runner.gh(["pr", "view", "7"]);
+    for (let i = 0; i < 100 && !existsSync(calls); i++) await wait(10);
+    const pid = Number(readFileSync(calls, "utf8"));
+    assert.ok(pid > 0);
+    stop.abort();
+    await assert.rejects(pending, { name: "AbortError" });
+    await assert.rejects(runner.gh(["api", "graphql"]), { name: "AbortError" });
+    for (let i = 0; i < 100; i++) {
+      try { process.kill(pid, 0); } catch { break; }
+      await wait(10);
+    }
+    assert.throws(() => process.kill(pid, 0), { code: "ESRCH" });
+    assert.equal(readFileSync(calls, "utf8"), pid + "\n");
+  } finally {
+    stop.abort();
+    process.env.PATH = original;
+    rmSync(root, { recursive: true, force: true });
+  }
 });

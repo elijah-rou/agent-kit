@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -34,6 +34,27 @@ test("Pi deduplicates skill links found in both .pi and .agents skill folders wi
     assert.deepEqual(diagnostics, []);
     assert.deepEqual(skills.map(skill => skill.name).sort(), names);
     for (const skill of skills) assert.ok(!skill.disableModelInvocation, skill.name);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("baseline preserves the project instructions Pi actually loads", { skip: !runtime || !existsSync(runtime) }, async () => {
+  const { loadProjectContextFiles } = await import(new URL("./resource-loader.js", pathToFileURL(runtime)).href);
+  const { apply } = await import("../../agentic/tools/baseline/baseline.ts");
+  const root = mkdtempSync(join(tmpdir(), "pi-context-"));
+  try {
+    for (const name of ["AGENTS.md", "AGENTS.MD", "CLAUDE.md", "CLAUDE.MD"]) {
+      const cwd = join(root, name.replace(".", "-") + "-project");
+      mkdirSync(cwd);
+      writeFileSync(join(cwd, name), "Project instructions");
+      const load = () => loadProjectContextFiles({ cwd, agentDir: root }).map(file => file.content);
+      const before = load();
+      assert.ok(before.includes("Project instructions"));
+      apply(cwd);
+      assert.deepEqual(load(), before);
+      rmSync(cwd, { recursive: true });
+    }
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

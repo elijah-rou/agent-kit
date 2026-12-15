@@ -5,6 +5,7 @@
   "license": "MIT",
   "type": "module",
   "pi": {
+    "subagents": { "agents": ["./pi/agents"] },
     "extensions": ["./pi/extensions/*.ts"],
     "skills": ["./skills"],
     "prompts": ["./pi/prompts/*.md"],

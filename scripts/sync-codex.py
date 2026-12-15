@@ -1,4 +1,4 @@
-"""Render Codex instructions and roles from the shared working rules. Run with --check in CI."""
+"""Render Codex instructions and shared roles for Codex and Pi from the shared working rules. Run with --check in CI."""
 import json
 from pathlib import Path
 import re
@@ -46,6 +46,33 @@ for source in sorted(Path('claude/agents').glob('*.md')):
     role['developer_instructions'] = body.strip() + '\nDo not launch other agents.'
     emit(Path('codex/agents', name + '.toml'),
          ''.join(f'{key} = {json.dumps(value, ensure_ascii=False)}\n' for key, value in role.items()))
+
+    # The existing Pi owner has a separate supervisor contract.
+    if name == 'autopilot-owner':
+        continue
+    tools = 'read, grep, find, ls'
+    if 'sandbox_mode' not in role:
+        tools += ', bash, edit, write'
+    instructions = role['developer_instructions'].replace(
+        'Otherwise read ~/.agents/skills/git-workflow/references/pr-review.md.',
+        'Otherwise read references/pr-review.md beside the installed git-workflow SKILL.md.')
+    if name == 'explore':
+        instructions = instructions.replace('and read-only shell commands such as `git log`, `git grep`, and `ls`',
+                                            'and directory listings')
+    emit(Path('pi/agents', name + '.md'), f"""---
+name: {name}
+description: {json.dumps(description.replace('the session model', 'the configured model'))}
+thinking: {fields['effort']}
+tools: {tools}
+inheritProjectContext: true
+inheritGlobalContext: true
+inheritSkills: true
+defaultContext: fresh
+completionGuard: false
+---
+
+{instructions}
+""")
 
 for entry in Path('claude/skills.txt').read_text().splitlines():
     skill = Path(entry)

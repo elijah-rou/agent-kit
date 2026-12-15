@@ -60,3 +60,12 @@ under `~/.agents/skills`. Keep existing user files. Roles inherit the active mod
 review and exploration roles request a read-only sandbox. Run `python3 scripts/sync-codex.py`
 after changing working rules, roles or manual invocation flags. Validation checks the rendered files.
 Claude binary mods, status line and transcript readers are runtime-specific.
+
+### Pi role parity
+
+The Pi package declares seven shared roles under `pi.subagents.agents`. Pi keeps its
+supervisor-aware `autopilot-owner` and existing specialists. Refresh shared roles with
+`python3 scripts/sync-codex.py`. Pi uses its configured child model and each role's
+thinking level. Explore and both reviewers only have read, grep, find and ls.
+The role-guidance extension adds instructions before a turn and the code-design
+reminder after the first successful edit or write in each session.

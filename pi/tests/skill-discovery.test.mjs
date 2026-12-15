@@ -14,7 +14,7 @@ test("repository skills parse and load through the installed Pi consumer", { ski
   assert.deepEqual(diagnostics, []);
   const expected = readdirSync(dir).filter(name => existsSync(join(dir, name, "SKILL.md"))).sort();
   assert.deepEqual(skills.map(skill => skill.name).sort(), expected);
-  assert.match(skills.find(skill => skill.name === "omarchy").description, /Excludes unrelated/);
+  assert.deepEqual(expected, ["verification"]);
 });
 
 test("Pi deduplicates skill links found in both .pi and .agents skill folders and retains manual invocation", { skip: !runtime || !existsSync(runtime) }, async () => {
@@ -31,7 +31,7 @@ test("Pi deduplicates skill links found in both .pi and .agents skill folders an
     const { skills, diagnostics } = loadSkills({ cwd: root, agentDir: join(root, ".pi/agent"), includeDefaults: false, skillPaths: paths });
     assert.deepEqual(diagnostics, []);
     assert.deepEqual(skills.map(skill => skill.name).sort(), names);
-    assert.equal(skills.find(skill => skill.name === "background-run").disableModelInvocation, true);
+    assert.ok(!skills[0].disableModelInvocation);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

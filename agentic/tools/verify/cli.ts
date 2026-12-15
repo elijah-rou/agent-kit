@@ -1,146 +1,92 @@
 #!/usr/bin/env bun
-import { spawnSync } from "node:child_process";
-import { blockers, readinessQuery } from "./ready.ts";
-import { openStore } from "../../vendor/orch/store.ts";
-import { changedPaths, countersignEvidence, evidenceCell, gate, githubSlug, isVerdict, orchStore, patchIdOf, POLICY_PATHS, policyFiles, policyRefusal, readLedger, VERDICTS } from "./verify.ts";
+import { parseArgs } from "node:util";
+import { blockers, queryArgs, readSnapshot } from "./ready.ts";
+import { gate, githubSlug, inspectPatch, ledgerPath, POLICY_PATHS, readLedger, record, run, SHA, VERDICTS, type Verdict } from "./verify.ts";
 
-const USAGE = `Usage: verify <record | status | ready> <pr> [options]
+const usage = `Usage: agentic verify <command> PR [options]
+  status PR
+  record PR --head SHA --verdict KIND --evidence TEXT [--risk high] [--patch ID]
+  ready PR --head SHA [--risk high] [--no-ci]
 
-Record and check verdicts in the merge ledger, kept in git's common directory. A ledger pass alone
-does not establish CI, independent review or permission to land.
+Run in the repository with origin's PR head and base fetched. Status and ready only read.
+Record stores local evidence for an open PR. Use a full SHA. Verdicts:
+  ${VERDICTS.join(", ")}
+For consequential work set --risk high. Confirm the reviewer is independent.
+Use --no-ci only after confirming this repository has no CI for the change.
+A countersign needs a blocked verdict and the user's explicit review of the same patch.
+Policy paths require a countersign (case-insensitive, * within a segment):
+  ${POLICY_PATHS.join("\n  ")}
+No command authorizes publication or landing.`;
 
-  record <pr> --verdict <verdict> --evidence <path or https URL> [--patch <patch ID>] [--repo owner/repo]
-      Run only as a fresh verifier that did not write the change, after running the repository's
-      verification skill against the pull request's head. Writes the ledger row bound to the
-      head SHA and patch ID (git patch-id --verbatim, so whitespace counts). Local only: it
-      publishes nothing.
-      Verdicts: ${VERDICTS.join(", ")}.
-      A pull request whose diff touches a policy path sets the verification policy its own verdict
-      rests on: record refuses every passing verdict for it but countersigned. Policy paths (a
-      trailing / covers everything below it, * matches within one path segment, case ignored):
-        ${POLICY_PATHS.join("\n        ")}
-      countersigned is the coordinator's, not the verifier's: it records the user's approval in
-      words of a pull request a fresh verifier marked verifier-blocked, and is refused unless a
-      verifier-blocked verdict covers the same patch and --patch names that patch in full: the
-      patch ID shown to the user with the head they approved. A changed patch needs new words from
-      the user. Its evidence cites the user's message; record appends the blocked verdict's
-      verifier ID and evidence to it, since the countersign replaces that row.
-  ready <pr> --head <full SHA>
-      Read-only preflight for the origin repository. Requires a passing local verdict,
-      green CI, clean merge state, resolved threads and independent GitHub approval
-      of this exact revision. Never publishes, merges or grants permission.
-  status <pr> [--repo owner/repo]
-      Shows whether the verdict for the current head passes and still covers its patch. A new
-      push, rebase, or changed patch voids it. For a pull request whose diff touches a policy path,
-      only countersigned passes, however the row was written.
-
-Exit codes: 0 for a successful record or check, 1 for a blocker or failure, 2 for invalid usage.
-`;
-
-function run(command: string, args: string[], input?: string): string {
-	const result = spawnSync(command, args, { input, encoding: "utf8" });
-	if (result.status !== 0) throw new Error(`${command} ${args.join(" ")}: ${(result.stderr || result.stdout).trim()}`);
-	return result.stdout;
+function parse(args: string[]) {
+	const { positionals, values } = parseArgs({ args, allowPositionals: true, options: {
+		head: { type: "string" }, risk: { type: "string" }, verdict: { type: "string" },
+		evidence: { type: "string" }, patch: { type: "string" }, "no-ci": { type: "boolean" },
+	} });
+	const [command, number] = positionals;
+	const allowed = command === "ready" ? ["head", "risk", "no-ci"] : command === "record" ? ["head", "risk", "verdict", "evidence", "patch"] : [];
+	const invalid = positionals.length !== 2 || !["record", "status", "ready"].includes(command)
+		|| !/^[1-9]\d*$/.test(number) || !Number.isSafeInteger(Number(number))
+		|| Object.keys(values).some(key => !allowed.includes(key))
+		|| (command !== "status" && !SHA.test(values.head ?? ""))
+		|| (values.risk !== undefined && values.risk !== "high")
+		|| (command === "record" && (!VERDICTS.includes(values.verdict as Verdict) || !values.evidence?.trim()
+			|| (values.verdict === "countersigned" ? !SHA.test(values.patch ?? "") : values.patch !== undefined)));
+	if (invalid) throw new Error(usage);
+	return { command, pr: Number(number), ...values };
 }
 
-function git(args: string[]): string | undefined {
-	const result = spawnSync("git", args, { encoding: "utf8" });
-	return result.status === 0 ? result.stdout.trim() || undefined : undefined;
-}
-
-function option(args: string[], name: string): string | undefined {
-	const index = args.indexOf(name);
-	return index === -1 ? undefined : args[index + 1];
-}
-
-async function main(args: string[]): Promise<number> {
-	const [command, prArg] = args;
-	if (args.includes("--help")) return console.log(USAGE), 0;
-	const pr = Number(prArg);
-	if (!["record", "status", "ready"].includes(command) || !Number.isSafeInteger(pr) || pr <= 0) return console.error(USAGE), 2;
-
-	const commonDir = git(["rev-parse", "--path-format=absolute", "--git-common-dir"]);
-	if (!commonDir) throw new Error("run inside the repository's checkout; the ledger lives in its git directory");
-	const origin = git(["remote", "get-url", "origin"]);
-	const slug = option(args, "--repo") ?? (origin ? githubSlug(origin) : undefined);
-	if (!slug || !/^[\w.-]+\/[\w.-]+$/.test(slug)) throw new Error("cannot tell the GitHub repository; pass --repo owner/repo");
-	const expected = option(args, "--head");
-	if (command === "ready" && (!expected || !/^[0-9a-f]{40}$/.test(expected) || !origin || githubSlug(origin) !== slug)) {
-		return console.error("ready requires --head <full SHA> and the current repository origin"), 2;
+function verify(options: ReturnType<typeof parse>) {
+	const { command, pr, head: expected, risk, verdict, evidence, patch: approved } = options;
+	const git = (...args: string[]) => run("git", args).toString().trim();
+	const repo = githubSlug(git("remote", "get-url", "origin"));
+	if (!repo) throw new Error("Expected a GitHub origin");
+	const file = ledgerPath(git("rev-parse", "--path-format=absolute", "--git-common-dir"));
+	const read = () => JSON.parse(run("gh", ["pr", "view", String(pr), "-R", repo, "--json", "headRefOid,baseRefOid,baseRefName,state"]).toString());
+	const before = read();
+	const { headRefOid: head, baseRefOid: base, baseRefName: target, state } = before;
+	if (!target || !state || (expected && expected !== head)) throw new Error("Missing PR details or head changed");
+	if (command !== "status" && state !== "OPEN") throw new Error("PR is " + state);
+	const { patch, policy, paths } = inspectPatch(base, head);
+	const revision = { repo, pr, head, base, target, patch };
+	const after = read();
+	if (after.headRefOid !== head || after.baseRefOid !== base || after.baseRefName !== target || after.state !== state) {
+		throw new Error("PR changed while reading the diff. Fetch the current revisions and recheck.");
 	}
-	const store = orchStore(commonDir);
-
-	const readHead = () => JSON.parse(run("gh", ["pr", "view", String(pr), "-R", slug, "--json", "headRefOid,headRefName,state"])) as { headRefOid: string; headRefName: string; state: string };
-
-	const head = readHead();
-	if (!/^[0-9a-f]{40}$/.test(head.headRefOid)) throw new Error("missing or invalid pull request revision");
-	// gh resolves a PR number separately for each request. A rebase can preserve the patch ID.
-	const diff = (): string => {
-		const text = run("gh", ["pr", "diff", String(pr), "-R", slug]);
-		const after = readHead();
-		if (after.headRefOid !== head.headRefOid || after.state !== head.state) {
-			throw new Error(`${slug}#${pr} changed while reading the diff. Recheck the current head before retrying.`);
-		}
-		return text;
-	};
-
-	if (command === "status" || command === "ready") {
-		if (command === "ready" && head.headRefOid !== expected) throw new Error("head changed before preflight");
-		const result = gate(readLedger(store), pr, head.headRefOid, () => {
-			// The patch and the policy files come from one fetch of the diff, as in record.
-			const text = diff();
-			return { patchId: patchIdOf(text), policyFiles: policyFiles(changedPaths(text)) };
-		});
-		const state = result.patchChanged ? "void, patch changed" : result.policyRefused ? "fail, the pull request changes the verification policy, so only countersigned passes" : result.state;
-		console.log(`${slug}#${pr} (${head.state}, ${head.headRefName} at ${head.headRefOid.slice(0, 12)}): ledger ${state}${result.verdict ? ` (${result.verdict} on ${result.sha?.slice(0, 12)})` : ""}`);
-		if (command === "ready" && expected) {
-			const [owner, repo] = slug.split("/");
-			const response = JSON.parse(run("gh", ["api", "graphql", "-f", "query=" + readinessQuery,
-				"-f", "owner=" + owner, "-f", "repo=" + repo, "-F", "number=" + pr]));
-			const snapshot = response.data?.repository?.pullRequest;
-			if (!snapshot || response.errors?.length) throw new Error("incomplete GitHub preflight");
-			const failed = blockers(expected, result, snapshot);
-			if (failed.length) return console.error("Blocked: " + failed.join(", ")), 1;
-			console.log("Checks passed for " + expected + ". No action taken. Confirm scope and use a conditional merge.");
-			return 0;
-		}
-		return result.state === "pass" ? 0 : 1;
+	const high = risk === "high" || paths.some(p => /^agentic\/tools\/(git-guard|rulesets)(\/|$)/i.test(p));
+	console.log(`${repo}#${pr} ${state} head ${head} base ${target} ${base} patch ${patch}`);
+	if (policy.length) console.log("Verification policy changed", policy.slice(0, 3).join(", "));
+	if (command === "record") {
+		record(file, revision, !!policy.length, verdict as Verdict, evidence!, high, approved);
+		console.log("Recorded locally", verdict);
+		return 0;
 	}
-
-	if (head.state !== "OPEN") throw new Error(`${slug}#${pr} is ${head.state}; verdicts are for open pull requests`);
-
-	const verdict = option(args, "--verdict");
-	const evidence = option(args, "--evidence");
-	if (!verdict || !isVerdict(verdict) || !evidence || (verdict !== "countersigned" && args.includes("--patch"))) return console.error(USAGE), 2;
-	// The patch and the policy files come from one fetch of the diff, so they describe the same patch.
-	const diffText = diff();
-	const patch = patchIdOf(diffText);
-	const refusal = policyRefusal(verdict, policyFiles(changedPaths(diffText)));
-	if (refusal) throw new Error(`${slug}#${pr}: ${refusal}`);
-	let recorded = evidence;
-	if (verdict === "countersigned") {
-		const signed = countersignEvidence(readLedger(store), pr, head.headRefOid, patch, option(args, "--patch"), evidence);
-		if (!signed.ok) throw new Error(`${slug}#${pr}: ${signed.reason}`);
-		recorded = signed.evidence;
-	}
-
-	const ledger = openStore(store);
-	try {
-		// Idempotent: a repository's first verdict creates its store.
-		await ledger.init();
-		await ledger.ledger.record({ pr, sha: head.headRefOid, verdict, evidence: evidenceCell(recorded, patch), verifier: process.env.AGENTIC_AGENT_ID ?? "agentic-verify" });
-	} finally {
-		await ledger.close();
-	}
-	console.log(`${slug}#${pr}: recorded ${verdict} on ${head.headRefOid.slice(0, 12)} (patch ${patch.slice(0, 12)}); check it before merging with "agentic verify status ${pr}"`);
+	const entry = readLedger(file, revision);
+	const local = gate(revision, entry, !!policy.length);
+	console.log("Local evidence", local.state, local.verdict ?? "", local.risk);
+	if (command === "status") return local.state === "pass" ? 0 : 1;
+	const snapshot = readSnapshot(run("gh", queryArgs(repo, pr)).toString());
+	const reasons = blockers(revision, local, snapshot, { high, noCI: options["no-ci"] });
+	if (readLedger(file, revision)?.id !== entry?.id) reasons.push("local evidence changed");
+	if (reasons.length) throw new Error(reasons.join(", "));
+	console.log("Preflight passed. Confirm authority and condition the merge on", head);
 	return 0;
 }
 
-if (import.meta.main) {
+if (process.argv[2] === "--help") {
+	console.log(usage);
+} else {
+	let opts;
 	try {
-		process.exit(await main(process.argv.slice(2)));
+		opts = parse(process.argv.slice(2));
 	} catch (error) {
-		console.error(`verify: ${(error as Error).message}`);
-		process.exit(1);
+		console.error((error as Error).message);
+		process.exit(2);
+	}
+	try {
+		process.exitCode = verify(opts);
+	} catch (error) {
+		console.error("verify:", (error as Error).message);
+		process.exitCode = 1;
 	}
 }

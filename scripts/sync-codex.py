@@ -1,4 +1,3 @@
-"""Share one policy across Codex and Pi. Claude retains its legacy configuration."""
 from pathlib import Path
 import sys
 

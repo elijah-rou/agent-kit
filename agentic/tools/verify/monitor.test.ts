@@ -1,54 +1,62 @@
 import { expect, test } from "bun:test";
-import { main, parseArgs } from "../../vendor/watch-pr/cli.ts";
-import { fakeReader, pendingCheck, passingCheck } from "../../vendor/watch-pr/fakes.test-helper.ts";
+import { parse, watch, outcome } from "../pr-feedback/watch.ts";
+import { snapshot, revision } from "./fixtures.ts";
 
-// Replay the foreground wait without a network, scheduler or wall-clock delay.
-async function scenario(outcome: "complete" | "stop" | "timeout") {
-	const reader = fakeReader();
-	let time = 0;
+const args = ["7", "--repo", revision.repo, "--head", revision.head, "--timeout", "60", "--interval", "10"];
+const target = parse(args);
+
+async function replay(event: "done" | "stalled" | "stop" | "late" | "review" | "head" | "failed") {
+	const cancel = new AbortController();
 	let polls = 0;
-	const signals: boolean[] = [];
-	const run = main(["--terminal-only", "--owner", "owner", "--repo", "repo", "--pr", "7", "--interval", "10", "--timeout", "60"], {
-		reader: {
-			...reader,
-			async checksFastPath() {
-				polls++;
-				return { kind: "checks", checks: [outcome === "complete" && polls === 3 ? passingCheck() : pendingCheck()] };
-			},
+	let time = 0;
+	const output = await watch(target, cancel.signal, {
+		now: () => time,
+		async read() {
+			polls++;
+			const pr = snapshot();
+			if (polls < 3 || event === "stalled") pr.commits.nodes[0].commit.statusCheckRollup!.state = "PENDING";
+			else if (event === "late") time = target.timeout;
+			else if (event === "review") pr.reviewDecision = "CHANGES_REQUESTED";
+			else if (event === "head") pr.headRefOid = revision.base;
+			else if (event === "failed") pr.commits.nodes[0].commit.statusCheckRollup!.state = "FAILURE";
+			return pr;
 		},
-		clock: {
-			now: () => time,
-			observedAt: () => new Date(time * 1000).toISOString(),
-			async sleep(seconds) {
-				if (outcome === "stop") throw new Error("cancelled");
-				time += seconds;
-			},
+		async wait(ms) {
+			if (event === "stop") cancel.abort();
+			time += ms;
 		},
-		stdout: line => signals.push(JSON.parse(line).terminal),
-		stderr: line => { throw new Error(line); },
 	});
-	if (outcome === "stop") await expect(run).rejects.toThrow("cancelled");
-	else expect(await run).toBe(outcome === "complete" ? 0 : 5);
-	expect(reader.calls).not.toContain("openPullRequests");
-	return { signals, time, polls };
+	return { result: output.result, polls, time };
 }
 
-test("one target, duplicate pending observations, one terminal notification", async () => {
-	const { signals, polls } = await scenario("complete");
-	expect(polls).toBe(3);
-	expect(signals).toEqual([true]);
-});
-test("stop cancels the wait before another poll", async () => {
-	expect((await scenario("stop")).polls).toBe(1);
-});
-test("a stalled check returns control at the deadline", async () => {
-	expect((await scenario("timeout")).time).toBe(60);
+test("a single terminal result follows duplicate observations", async () => {
+	expect(await replay("done")).toEqual({ result: "passed", polls: 3, time: 20_000 });
+	expect((await replay("review")).result).toBe("attention");
+	expect((await replay("head")).result).toBe("changed");
+	expect((await replay("failed")).result).toBe("failed");
 });
 
-test("background waiting cannot silently select a queue or run indefinitely", () => {
-	const io = { stdout() {}, stderr() {} };
-	for (const args of [[], ["--pr", "7", "--stack"], ["--pr", "7", "--queued-stack"]]) {
-		expect(() => parseArgs(["--terminal-only", ...args], io)).toThrow();
+test("timeouts reject late success and stop prevents another read", async () => {
+	expect(await replay("stalled")).toEqual({ result: "timeout", polls: 6, time: 60_000 });
+	expect((await replay("late")).result).toBe("timeout");
+	expect((await replay("stop")).polls).toBe(1);
+	expect((await replay("stop")).result).toBe("cancelled");
+	expect((await replay("done")).result).toBe("passed");
+});
+
+test("CI-only monitoring stays distinct from landing", () => {
+	const pr = snapshot();
+	pr.reviewDecision = "REVIEW_REQUIRED";
+	expect(outcome(target, pr)).toBe("attention");
+	expect(outcome({ ...target, checksOnly: true }, pr)).toBe("passed");
+	pr.state = "MERGED";
+	expect(outcome(target, pr)).toBe("merged");
+	pr.state = "CLOSED";
+	expect(outcome(target, pr)).toBe("closed");
+});
+
+test("unknown scope and unbounded waits are rejected", () => {
+	for (const bad of [[], ["7"], [...args, "8"], [...args, "--all"], [...args, "--timeout", "0"], [...args, "--interval", "-1"]]) {
+		expect(() => parse(bad)).toThrow();
 	}
-	expect(parseArgs(["--terminal-only", "--pr", "7"], io).polling.timeout).toBe(900);
 });

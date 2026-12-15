@@ -3,9 +3,9 @@ import { readFile } from "node:fs/promises";
 import { extname, isAbsolute, relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { spawn, spawnSync } from "node:child_process";
-import { Type } from "@mariozechner/pi-ai";
-import type { ExtensionAPI } from "@mariozechner/pi-coding-agent";
-import { beginVerification, finishVerification } from "./verification-receipt.ts";
+import { Type } from "typebox";
+import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { beginVerification, finishVerification } from "../lib/verification-receipt.ts";
 
 const MAX_TOUCHED_FILES = 50;
 const MAX_RECORDED_OVER_LIMIT_FILES = 50;

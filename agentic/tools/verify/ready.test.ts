@@ -1,49 +1,52 @@
 import { expect, test } from "bun:test";
-import { blockers, type Snapshot } from "./ready.ts";
-import { gate, evidenceCell } from "./verify.ts";
+import { blockers, readSnapshot, type Snapshot } from "./ready.ts";
+import { revision, review, snapshot } from "./fixtures.ts";
+import type { Check } from "./verify.ts";
 
-const a = "a".repeat(40);
-const b = "b".repeat(40);
-const patchId = "c".repeat(40);
-const verdict = (sha: string) => ({
-	pr: 7, sha, verifier: "verifier", verdict: "unit-test-verified", evidence: evidenceCell("tests.log", patchId),
+const local: Check = { state: "pass", verdict: "unit-test-verified", risk: "routine" };
+const check = (pr: Snapshot, high = false) => blockers(revision, local, pr, { high });
+
+test("routine work can finish without a second account, subject to repository policy", () => {
+	const pr = snapshot();
+	expect(check(pr)).toEqual([]);
+	pr.reviewDecision = "REVIEW_REQUIRED";
+	expect(check(pr).length).toBeGreaterThan(0);
+	pr.reviewDecision = "APPROVED";
+	pr.latestOpinionatedReviews.nodes.push(review());
+	expect(check(pr)).toEqual([]);
+	pr.latestOpinionatedReviews.nodes[0].state = "CHANGES_REQUESTED";
+	expect(check(pr).join()).toContain("contested");
 });
-const page = <T>(nodes: T[]) => ({ pageInfo: { hasNextPage: false }, nodes });
 
-function approved(oid: string): Snapshot {
-	return {
-		headRefOid: oid, state: "OPEN", isDraft: false, mergeStateStatus: "CLEAN",
-		author: { login: "author" }, reviewDecision: "APPROVED",
-		commits: { nodes: [{ commit: { oid, statusCheckRollup: { state: "SUCCESS", contexts: { totalCount: 2 } } } }] },
-		reviewThreads: page([]),
-		latestOpinionatedReviews: page([{
-			state: "APPROVED", commit: { oid }, author: { login: "reviewer" },
-		}]),
-	};
-}
+test("consequential work requires current independent evidence", () => {
+	const pr = snapshot();
+	expect(check(pr, true).join()).toContain("independent");
+	expect(blockers(revision, { ...local, risk: "high" }, pr).join()).toContain("independent");
+	const stale = review(revision.base);
+	for (const item of [stale, { ...review(), author: { login: "Author", __typename: "User" } },
+		{ ...review(), author: { login: "other", __typename: "Bot" } }, { ...review(), state: "DISMISSED" }]) {
+		pr.latestOpinionatedReviews.nodes = [item];
+		expect(check(pr, true).join()).toContain("independent");
+	}
+	pr.latestOpinionatedReviews.nodes = [review()];
+	expect(check(pr, true)).toEqual([]);
+	pr.latestOpinionatedReviews.nodes.length = 0;
+	const signed: Check = { state: "pass", verdict: "countersigned", risk: "high" };
+	expect(blockers(revision, signed, pr)).toEqual([]);
+	pr.reviewDecision = "REVIEW_REQUIRED";
+	expect(blockers(revision, signed, pr).length).toBeGreaterThan(0);
+});
 
-test("replay a passing product check, late rejection, rebase and delayed green result", () => {
-	const rows = [verdict(a)];
-	const check = (sha: string, pr: Snapshot) => blockers(sha, gate(rows, 7, sha, () => ({ patchId, policyFiles: [] })), pr);
-	const first = approved(a);
-	const reviews = first.latestOpinionatedReviews.nodes;
-	const review = reviews.pop()!;
-	expect(check(a, first).join()).toContain("approval");
-	reviews.push({ ...review, state: "CHANGES_REQUESTED" });
-	expect(check(a, first).join()).toContain("approval");
-	const next = approved(b);
-	expect(check(a, next).join()).toContain("head changed");
-	expect(check(b, next).join()).toContain("verification");
-	rows.push(verdict(b));
-	next.commits = first.commits;
-	expect(check(b, next).join()).toContain("head changed");
-	next.commits = approved(b).commits;
-	next.latestOpinionatedReviews.nodes = [review];
-	expect(check(b, next).join()).toContain("approval");
-	next.latestOpinionatedReviews = approved(b).latestOpinionatedReviews;
-	expect(check(b, next)).toEqual([]);
-	expect(check(b, next)).toEqual([]);
-	expect(rows).toHaveLength(2);
+test("no CI needs an explicit absence, passing local evidence and clean protection state", () => {
+	const pr = snapshot();
+	const commit = pr.commits.nodes[0].commit;
+	commit.statusCheckRollup = null;
+	expect(check(pr).join()).toContain("absent");
+	const checkAbsent = (state: Check["state"]) => blockers(revision, { ...local, state }, pr, { noCI: true });
+	expect(checkAbsent("pass")).toEqual([]);
+	for (const state of ["none", "void", "fail"] as const) expect(checkAbsent(state).join()).toContain("verification");
+	pr.mergeStateStatus = "BLOCKED";
+	expect(checkAbsent("pass")).toContain("merge state BLOCKED");
 });
 
 const cases: Record<string, (p: Snapshot) => void> = {
@@ -51,21 +54,28 @@ const cases: Record<string, (p: Snapshot) => void> = {
 	closed: p => p.state = "CLOSED",
 	conflict: p => p.mergeStateStatus = "DIRTY",
 	unknown: p => p.mergeStateStatus = "UNKNOWN",
-	missingCI: p => p.commits.nodes[0].commit.statusCheckRollup = null,
+	base: p => p.baseRefOid = revision.head,
+	retarget: p => p.baseRefName = "other",
+	rebase: p => p.headRefOid = revision.base,
+	delayed: p => p.commits.nodes[0].commit.oid = revision.base,
 	empty: p => p.commits.nodes[0].commit.statusCheckRollup!.contexts.totalCount = 0,
 	pending: p => p.commits.nodes[0].commit.statusCheckRollup!.state = "PENDING",
 	failure: p => p.commits.nodes[0].commit.statusCheckRollup!.state = "FAILURE",
-	self: p => p.author = { login: "Reviewer" },
 	unresolved: p => p.reviewThreads.nodes.push({ isResolved: false }),
 	truncated: p => p.latestOpinionatedReviews.pageInfo.hasNextPage = true,
 	missingThreads: p => p.reviewThreads.pageInfo.hasNextPage = true,
 	requested: p => p.reviewDecision = "CHANGES_REQUESTED",
 };
 for (const [name, alter] of Object.entries(cases)) {
-	test("green product verification still blocks on " + name, () => {
-		const pr = approved(a);
+	test("a passing test still blocks on " + name, () => {
+		const pr = snapshot();
 		alter(pr);
-		const result = gate([verdict(a)], 7, a, () => ({ patchId, policyFiles: [] }));
-		expect(blockers(a, result, pr).length).toBeGreaterThan(0);
+		expect(blockers(revision, local, pr, { noCI: true }).length).toBeGreaterThan(0);
 	});
 }
+
+test("a partial GraphQL response cannot pass", () => {
+	for (const data of [{}, { data: { repository: { pullRequest: snapshot() } }, errors: [{}] }]) {
+		expect(() => readSnapshot(JSON.stringify(data))).toThrow("Incomplete");
+	}
+});

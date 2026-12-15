@@ -4,24 +4,7 @@ import { mkdtempSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { beginVerification, fingerprintWorkspace, finishVerification } from "../extensions/verification-receipt.ts";
-
-test("receipt actor reflects child execution without granting acceptance authority", () => {
-  const previous = process.env.PI_SUBAGENT_CHILD;
-  try {
-    for (const [marker, actor] of [[undefined, "root-parent-or-user"], ["1", "subagent"], ["0", "unknown"], ["", "unknown"], ["unexpected", "unknown"]]) {
-      if (marker === undefined) delete process.env.PI_SUBAGENT_CHILD;
-      else process.env.PI_SUBAGENT_CHILD = marker;
-      const started = beginVerification(tmpdir(), "fixture", "check");
-      assert.equal(started.verifier.actor, actor);
-      assert.equal(started.verifier.authority, "local-verification");
-      assert.deepEqual(finishVerification(started, "passed", {}).verifier, started.verifier);
-    }
-  } finally {
-    if (previous === undefined) delete process.env.PI_SUBAGENT_CHILD;
-    else process.env.PI_SUBAGENT_CHILD = previous;
-  }
-});
+import { beginVerification, fingerprintWorkspace, finishVerification } from "../lib/verification-receipt.ts";
 
 function repository() {
   const root = mkdtempSync(join(tmpdir(), "verification-receipt-"));

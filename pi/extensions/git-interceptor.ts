@@ -1,18 +1,10 @@
-import type { ExtensionAPI } from "@mariozechner/pi-coding-agent";
-import { blockReason, type Actor } from "../../agentic/tools/git-guard/classify.ts";
+import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { blockReason } from "../../agentic/tools/git-guard/classify.ts";
 
 function command(input: unknown): string {
 	return typeof (input as any)?.command === "string" ? (input as any).command : "";
 }
 
-// A legacy child marker never confers publication rights in Pi.
-function actor(): Actor {
-	const child = process.env.PI_SUBAGENT_CHILD === "1" || process.env.PI_SUBAGENT_CHILD === "true";
-	return child ? { kind: "child", role: undefined } : { kind: "main" };
-}
-
-// Pi's bash tool has no editor to answer, so an editor-opening git command would hang. Claude Code's
-// Bash tool sets GIT_EDITOR=true, so its hook does not need this rule.
 function preventsEditorHang(cmd: string): boolean {
 	if (!/(^|[;&|\n]\s*)git\s+/.test(cmd)) return false;
 	if (/\b(?:GIT_EDITOR|VISUAL|EDITOR)=/.test(cmd)) return false;
@@ -27,7 +19,7 @@ export default function (pi: ExtensionAPI) {
 		let reason: string | undefined;
 		try {
 			cmd = command(event.input);
-			reason = blockReason(cmd, actor());
+			reason = blockReason(cmd);
 		} catch (error) {
 			// A guard that fails must refuse, never let the command through unchecked.
 			return { block: true, reason: `git-interceptor could not check this command (${(error as Error).message}), so it refused it` };

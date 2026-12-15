@@ -8,7 +8,7 @@ import * as core from "../../agentic/tools/pr-feedback/pr-feedback.ts";
 // stubbed, so the test pins the tool's contract without a network.
 const stripTypeScriptTypes = (source) => new Bun.Transpiler({ loader: "ts" }).transformSync(source);
 const source = stripTypeScriptTypes(readFileSync(new URL("../extensions/gh-pr-feedback.ts", import.meta.url), "utf8")
-  .replace('import { Type } from "@mariozechner/pi-ai";', "")
+  .replace('import { Type } from "typebox";', "")
   .replace(/import \{[^}]+\} from "\.\.\/\.\.\/agentic\/tools\/pr-feedback\/pr-feedback\.ts";/, "")
   .replace(/export default function \w*/, "function register"));
 

@@ -1,5 +1,5 @@
-import { Type } from "@mariozechner/pi-ai";
-import type { ExtensionAPI } from "@mariozechner/pi-coding-agent";
+import { Type } from "typebox";
+import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { collectPrFeedback, DEFAULT_LIMIT, MAX_LIMIT, processRunner, renderText } from "../../agentic/tools/pr-feedback/pr-feedback.ts";
 
 interface Params {

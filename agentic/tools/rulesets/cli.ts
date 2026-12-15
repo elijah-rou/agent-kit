@@ -7,7 +7,7 @@ const USAGE = `Usage: rulesets <plan | apply> <owner/repo>
 Keep the "${RULESET_NAME}" GitHub ruleset on a repository's default branch: the server-side
 backstop for agents. It blocks deletion and force-pushes and keeps history linear, with no
 friction for direct pushes. It has no bypass actors, because agents use your token. It does not
-gate merges: merging modes check the verdict ledger locally (agentic verify status).
+grant permission to merge. Check the verified revision with agentic verify ready.
 
 plan   Read-only. Prints the repository, the desired ruleset, and what apply would change.
 apply  Creates or updates the ruleset (it changes remote settings, so it needs the user's

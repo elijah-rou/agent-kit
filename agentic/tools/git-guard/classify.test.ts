@@ -1,10 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import { blockReason, hookSkip, mayPublish, publicationCommand, type Actor } from "./classify.ts";
+import { blockReason, hookSkip, publicationCommand } from "./classify.ts";
 
-const main: Actor = { kind: "main" };
-const child: Actor = { kind: "child", role: "build" };
-const unnamed: Actor = { kind: "child", role: undefined };
-const owner: Actor = { kind: "child", role: "autopilot-owner" };
+const main = "main" as const;
+const child = "child" as const;
 
 const PUBLISHING = ["git push origin main", "git pull --ff-only", "git merge topic", "git rebase main", "git cherry-pick HEAD~1", "git revert HEAD", "git am < patch", "git apply fix.diff", "git tag v1", "git -C /tmp/repo push", "git -C '/tmp/a b' -C sub rebase origin/main", "git status && git push", "make; git push", "true || git pull", "echo x | git am", "git add .\ngit push"];
 const LOCAL = ["git status --short", "git diff --check", "git log -1", "git show HEAD", "git commit -m local", "git commit -am local", "git fetch origin", "git branch -a", "git stash push", "ls -la", "echo git push", "gh pr view 1", "gh pr checks 1", "npm run push", "git config push.default", "git help push", "git status # then git push", "git config core.hooksPath", "git config --get core.hooksPath", "x=1; git status"];
@@ -36,15 +34,12 @@ describe("publicationCommand", () => {
 });
 
 describe("blockReason", () => {
-	test("--no-verify is refused for every actor, owners included, with a reason that covers a mention", () => {
-		for (const command of SKIPPING) for (const actor of [main, child, unnamed, owner]) expect([command, blockReason(command, actor)]).toEqual([command, expect.stringMatching(/skipping git hooks with --no-verify.*fix what a hook reports.*git commit -F <file>.*without its leading dashes/)]);
+	test("--no-verify is refused for every actor, with a reason that covers a mention", () => {
+		for (const command of SKIPPING) for (const actor of [main, child] as const) expect([command, blockReason(command, actor)]).toEqual([command, expect.stringMatching(/skipping git hooks with --no-verify.*fix what a hook reports.*git commit -F <file>.*without its leading dashes/)]);
 	});
-	test("a child other than an owner may not publish or integrate", () => {
-		expect(mayPublish(child)).toBe(false);
-		expect(mayPublish(unnamed)).toBe(false);
+	test("a child may not publish or integrate", () => {
 		for (const command of PUBLISHING) {
 			expect(blockReason(command, child)).toMatch(/child publication\/integration command: git .*commit locally.*git commit -F <file>/);
-			expect(blockReason(command, unnamed)).toMatch(/child publication\/integration/);
 		}
 	});
 	test("a mention of a publication command at the start of a line or after a separator is refused for a child only", () => {
@@ -52,25 +47,19 @@ describe("blockReason", () => {
 			expect([command, blockReason(command, child)]).toEqual([command, expect.stringMatching(/child publication\/integration command: git push.*git commit -F <file>/)]);
 			expect(blockReason(command, main)).toBeUndefined();
 		}
-		for (const actor of [main, child]) expect(blockReason("git commit -F /tmp/msg", actor)).toBeUndefined();
+		for (const actor of [main, child] as const) expect(blockReason("git commit -F /tmp/msg", actor)).toBeUndefined();
 	});
-	test("the main session and an owner may publish and integrate", () => {
-		expect(mayPublish(main)).toBe(true);
-		expect(mayPublish(owner)).toBe(true);
+	test("the main session may publish and integrate", () => {
 		for (const command of PUBLISHING) {
 			expect(blockReason(command, main)).toBeUndefined();
-			expect(blockReason(command, owner)).toBeUndefined();
 		}
 	});
-	test("a role name that only contains the owner role is not an owner", () => {
-		for (const role of ["autopilot-owner-2", "plugin:autopilot-owner", "Autopilot-Owner", " autopilot-owner"]) expect(blockReason("git push", { kind: "child", role })).toMatch(/child publication/);
-	});
 	test("local commands pass for every actor", () => {
-		for (const command of LOCAL) for (const actor of [main, child, unnamed, owner]) expect([command, blockReason(command, actor)]).toEqual([command, undefined]);
+		for (const command of LOCAL) for (const actor of [main, child] as const) expect([command, blockReason(command, actor)]).toEqual([command, undefined]);
 	});
 	test("commands the removed shell reader could not read pass for every actor", () => {
 		const deep = "echo " + '"${x:-'.repeat(40) + "y" + '}"'.repeat(40);
-		for (const command of [...ONCE_UNREADABLE, deep]) for (const actor of [main, child, owner]) expect([command, blockReason(command, actor)]).toEqual([command, undefined]);
+		for (const command of [...ONCE_UNREADABLE, deep]) for (const actor of [main, child] as const) expect([command, blockReason(command, actor)]).toEqual([command, undefined]);
 	});
 	test("the patterns refuse what they match even when the text is unbalanced", () => {
 		expect(blockReason("git commit -m \"unterminated --no-verify", main)).toMatch(/skipping git hooks/);
@@ -79,18 +68,17 @@ describe("blockReason", () => {
 });
 
 describe("patterns for what the shell reader alone used to find", () => {
-	const actors = [main, child, unnamed, owner];
+	const actors = [main, child] as const;
 	const refusedForAll = (commands: string[], reason: RegExp) => {
 		for (const command of commands) for (const actor of actors) expect([command, actor, blockReason(command, actor)]).toEqual([command, actor, expect.stringMatching(reason)]);
 	};
 	const allowedForAll = (commands: string[]) => {
 		for (const command of commands) for (const actor of actors) expect([command, actor, blockReason(command, actor)]).toEqual([command, actor, undefined]);
 	};
-	// git am integrates, so a child other than an owner is refused it as integration, never as skipping hooks.
 	const amAllowed = (commands: string[]) => {
 		for (const command of commands) {
-			for (const actor of [main, owner]) expect([command, blockReason(command, actor)]).toEqual([command, undefined]);
-			for (const actor of [child, unnamed]) expect([command, blockReason(command, actor)]).toEqual([command, expect.stringMatching(/^git guard blocked child publication\/integration command: git am\./)]);
+			for (const actor of [main] as const) expect([command, blockReason(command, actor)]).toEqual([command, undefined]);
+			for (const actor of [child] as const) expect([command, blockReason(command, actor)]).toEqual([command, expect.stringMatching(/^git guard blocked child publication\/integration command: git am\./)]);
 		}
 	};
 	test("git commit -n and git am -n, alone or bundled in short flags, are refused for every actor, mentions included", () => {
@@ -106,17 +94,17 @@ describe("patterns for what the shell reader alone used to find", () => {
 		refusedForAll(["git -c core.hooksPath=/dev/null commit -m x", "git -c core.hookspath=/dev/null push", "git -c 'core.hooksPath=/dev/null' commit -m x", "git -C repo -c hook.pre-commit.command=true commit -m x", "git -c user.name=x -c hook.lint.enabled=false commit -m y", "git --config-env=core.hooksPath=EMPTY commit -m x", "git --config-env core.hooksPath=EMPTY commit -m x", "git config core.hooksPath /dev/null", "git config --global core.hooksPath ''", "git config --unset core.hooksPath", "git config unset core.hooksPath", "git config set core.hooksPath /tmp/none", "git config --add hook.lint.command true", "git config hook.lint.enabled false", "git config --remove-section hook.lint", "git -C repo config core.hooksPath x", "/usr/bin/git config core.hooksPath x"], /skipping git hooks by setting or unsetting core.hooksPath or a hook.\* key.*git commit -F <file>/);
 		allowedForAll(["git config user.name x", "git config core.hooksPath", "git config --get core.hooksPath", "git config get core.hooksPath", "git config --list", "git config --get-regexp '^hook\\.'", "git -c user.name=x commit -m y", "git commit -c HEAD"]);
 	});
-	test("gh pr merge is refused for every child but an owner", () => {
+	test("gh pr merge is refused for every child", () => {
 		for (const command of ["gh pr merge 3", "gh pr merge 3 --squash", "gh pr merge -R owner/repo 3", "cd repo && gh pr merge 3 --auto", "/opt/homebrew/bin/gh pr merge 3"]) {
-			for (const actor of [child, unnamed]) expect([command, blockReason(command, actor)]).toEqual([command, expect.stringMatching(/child publication\/integration command: gh pr merge.*commit locally.*git commit -F <file>.*without gh in front/)]);
-			for (const actor of [main, owner]) expect([command, blockReason(command, actor)]).toEqual([command, undefined]);
+			for (const actor of [child] as const) expect([command, blockReason(command, actor)]).toEqual([command, expect.stringMatching(/child publication\/integration command: gh pr merge.*commit locally.*git commit -F <file>.*without gh in front/)]);
+			for (const actor of [main] as const) expect([command, blockReason(command, actor)]).toEqual([command, undefined]);
 		}
 		for (const command of ["gh pr view 3", "gh pr checks 3", "gh pr view 3 --json mergeable", "gh pr diff 3"]) expect([command, blockReason(command, child)]).toEqual([command, undefined]);
 	});
 	test("git called by an absolute path is read as git by the publication and --no-verify patterns", () => {
 		for (const [command, name] of [["/usr/bin/git push origin x", "git push"], ["/opt/homebrew/bin/git -C repo rebase main", "git rebase"], ["cd repo && /usr/bin/git merge topic", "git merge"], ["/usr/local/bin/git tag v1", "git tag"]] as const) {
 			expect([command, blockReason(command, child)]).toEqual([command, expect.stringContaining(`child publication/integration command: ${name}.`)]);
-			for (const actor of [main, owner]) expect([command, blockReason(command, actor)]).toEqual([command, undefined]);
+			for (const actor of [main] as const) expect([command, blockReason(command, actor)]).toEqual([command, undefined]);
 		}
 		refusedForAll(["/usr/bin/git commit --no-verify -m x", "make && /usr/bin/git push --no-verify"], /skipping git hooks with --no-verify/);
 		for (const command of ["/usr/bin/git status", "/usr/bin/git merge-base a b", "/usr/bin/git tag -l", "ls /usr/bin/git", "echo /usr/bin/git push"]) expect([command, blockReason(command, child)]).toEqual([command, undefined]);

@@ -2,8 +2,8 @@ import { existsSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import type { ExtensionAPI } from "@mariozechner/pi-coding-agent";
-import { Type } from "@mariozechner/pi-ai";
+import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { Type } from "typebox";
 
 const COPY_OK = "__PI_COPY_OK__";
 const COPY_SCRIPT = `if [[ -n "\${XDG_RUNTIME_DIR:-}" && ! -S "\${XDG_RUNTIME_DIR}/\${WAYLAND_DISPLAY:-}" ]]; then

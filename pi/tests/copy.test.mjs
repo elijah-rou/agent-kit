@@ -4,13 +4,10 @@ import { chmod, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { mock, test } from "bun:test";
+import { test } from "bun:test";
+import { loadModule } from "./extension-fixture.mjs";
 
-// The extension's model calls go to a stub; Pi supplies the real module at runtime.
-const piAiStub = await import("../scripts/test-pi-ai-stub.mjs");
-mock.module("@mariozechner/pi-ai", () => piAiStub);
-
-const { runCopy } = await import("../extensions/copy.ts");
+const { runCopy } = await loadModule("copy");
 test("runCopy sends text and file contents to the clipboard command", async () => {
 const testDir = await mkdtemp(join(tmpdir(), "pi-copy-test-"));
 const clipboardPath = join(testDir, "clipboard");

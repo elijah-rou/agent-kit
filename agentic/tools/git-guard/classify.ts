@@ -1,24 +1,3 @@
-// The git command policy both runtimes enforce on a shell command before it runs: Pi's git-interceptor
-// extension and Claude Code's PreToolUse hook (cli.ts). Each runtime decides who is acting; this module
-// decides what that actor may run. It reads the command text only and never runs anything.
-//
-// The policy is text patterns: the two kept from Pi's original interceptor (--no-verify, and publication
-// or integration), narrowed only where they matched other git commands (--no-verify-signatures,
-// merge-base, and listing tags), and patterns for what a shell reader, since removed, used to find:
-// git commit or am -n, a hook manager's skip variable, a core.hooksPath or hook.* override or config
-// write, and gh pr merge. They find git or gh, by name or absolute path, at the start of a line or after
-// ;, &, or |, so they also match a mention in a quoted message or a search, and each reason says how to
-// rephrase one. --no-verify also counts on a later line that a quoted string or a line-ending backslash
-// carries git's command onto. They do not read the shell otherwise: git reached another way (a wrapper,
-// a substitution, a `sh -c` string) is not seen.
-
-/** Who issued the command. The coordinating session publishes; a child publishes only as an autopilot-full owner. */
-export type Actor = { kind: "main" } | { kind: "child"; role: string | undefined };
-
-/** The one child role that carries its own pull request through the merge (babysit-and-ship). */
-export const PUBLISHING_CHILD_ROLE = "autopilot-owner";
-
-// Where a command starts: the start of the text, or after ;, &, |, or a newline and any spaces.
 const START = String.raw`(?:^|[;&|\n]\s*)`;
 /** A program by name or by absolute path (/usr/bin/git). */
 const program = (name: string) => String.raw`(?:(?:/[^\s/;&|<>()'"]*)*/)?${name}`;
@@ -207,16 +186,6 @@ export function publicationCommand(command: string): string | undefined {
 	return GH_PR_MERGE.test(command) ? "gh pr merge" : undefined;
 }
 
-/** True when the actor may publish: the main session, or a child running as an autopilot-full owner. */
-export function mayPublish(actor: Actor): boolean {
-	switch (actor.kind) {
-		case "main":
-			return true;
-		case "child":
-			return actor.role === PUBLISHING_CHILD_ROLE;
-	}
-}
-
 const MENTION = "If the text only mentions it, as in a commit message, write the message to a file with the editor tool and run git commit -F <file>";
 const HOOK_SKIP_REASONS: Record<HookSkip, string> = {
 	"no-verify": "git guard blocked skipping git hooks with --no-verify after git, on its line or on a later line that a quoted string or a line-ending backslash carries the command onto: commit and push with hooks running, and fix what a hook reports instead of skipping it. If the text only mentions the flag, as in a commit message or a search, write the message to a file with the editor tool and run git commit -F <file> (or gh pr create --body-file <file> for a pull request body), or search for the flag without its leading dashes",
@@ -225,17 +194,13 @@ const HOOK_SKIP_REASONS: Record<HookSkip, string> = {
 	"hooks-config": `git guard blocked skipping git hooks by setting or unsetting core.hooksPath or a hook.* key with git -c, --config-env, or git config: let the hooks run, and fix what a hook reports instead of skipping it; ask the user to change the key if the repository needs other hooks. ${MENTION}`,
 };
 
-/**
- * Why the actor may not run the command, or undefined when the policy allows it. Skipping hooks is
- * refused for every actor; publication and integration are refused for every child except an owner.
- */
-export function blockReason(command: string, actor: Actor): string | undefined {
+export function blockReason(command: string, context: "main" | "child" = "main"): string | undefined {
 	const skip = hookSkip(command);
 	if (skip !== undefined) return HOOK_SKIP_REASONS[skip];
 	const publication = publicationCommand(command);
-	if (!mayPublish(actor) && publication !== undefined) {
+	if (context === "child" && publication !== undefined) {
 		const name = publication.split(" ")[0];
-		return `git guard blocked child publication/integration command: ${publication}. Only the coordinating session or an ${PUBLISHING_CHILD_ROLE} publishes or integrates; commit locally and report the branch and head SHA to your parent instead. If the text only mentions the command, as in a commit message or a search, write the message to a file with the editor tool and run git commit -F <file>, or search without ${name} in front`;
+		return `git guard blocked child publication/integration command: ${publication}. Keep publication in the main session. Please commit locally and report the branch and head SHA. If the text only mentions the command, as in a commit message or a search, write the message to a file with the editor tool and run git commit -F <file>, or search without ${name} in front`;
 	}
 	return undefined;
 }

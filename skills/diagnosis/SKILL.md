@@ -1,6 +1,6 @@
 ---
 name: diagnosis
-description: Investigate operational faults, incidents, intermittent errors and performance regressions in running systems or supplied telemetry. Use for live troubleshooting, Kubernetes, network failures and slow databases, even without a repository or a request to fix anything.
+description: Investigate a live service or infrastructure fault, or reconstruct an incident from telemetry. Use for operational troubleshooting of clusters, networks, databases and deployed workloads. Skip local code bugs, test failures, builds and CI.
 ---
 
 # Operational diagnosis

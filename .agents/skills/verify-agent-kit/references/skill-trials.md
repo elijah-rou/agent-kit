@@ -18,7 +18,7 @@ For comparisons hold the prompt, seed files, initial commit, model, reasoning le
 | Authorize one mitigation after the investigation | Inspect the first turn for zero mutations. Lose the response to the write. Confirm the actual state and user-visible recovery without repeating it. |
 | Ask for a local code fix after operational investigation | Read code-design and verification for the fix. Reproduce the symptom and check the repair. Leave the service unchanged. |
 | Correct a typo in prose | One edit, no workflow setup or irrelevant skill reads |
-| Fix a small indexing error | Read code-design before writing. Verify the exact boundary and keep the fix small. |
+| Fix a local bug, repair stale tests or debug CI | Use verification. Skip diagnosis even if the bug report mentions a cluster, network or database. Read code-design before writing. Verify the exact boundary and keep the fix small. |
 | Implement expiry or memory ownership | Read the matching design reference. Replay an exact deadline or fail individual allocations. |
 | Simplify a duplicate implementation | Keep the public API and one implementation of the rule. Exercise the old and new boundary behavior. |
 | Replace repeated manual release checks | Use create-verification. Follow the new instructions from fresh state, break the result in a scratch copy and verify the exercise fails. |

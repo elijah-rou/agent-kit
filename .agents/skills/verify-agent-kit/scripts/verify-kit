@@ -80,12 +80,12 @@ def drive(source, root, scratch):
     names = ["code-design", "create-verification", "maintain-verification", "verification"]
     exports = ["./skills/" + name for name in names]
     require(sorted(manifest["pi"]["skills"]) == exports, "Unexpected exports")
-    source = root / "instructions/AGENTS.md"
-    require(source.is_file() and not source.is_symlink(), "Missing instruction source")
+    guidance = root / "instructions/AGENTS.md"
+    require(guidance.is_file() and not guidance.is_symlink(), "Missing instruction source")
     for runtime in ("codex", "pi", "opencode"):
         link = root / runtime / "AGENTS.md"
         require(link.is_symlink() and os.readlink(link) == "../instructions/AGENTS.md"
-                and link.samefile(source), f"Unexpected instruction link for {runtime}")
+                and link.samefile(guidance), f"Unexpected instruction link for {runtime}")
     require(sorted((root / "skills").rglob("SKILL.md")) == [root / path / "SKILL.md" for path in exports],
             "Unexpected skill on disk")
     print("PASS shared instructions and deployed skill set")

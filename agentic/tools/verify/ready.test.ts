@@ -75,7 +75,9 @@ for (const [name, alter] of Object.entries(cases)) {
 }
 
 test("a partial GraphQL response cannot pass", () => {
-	for (const data of [{}, { data: { repository: { pullRequest: snapshot() } }, errors: [{}] }]) {
+	const valid = { data: { repository: { pullRequest: snapshot() } } };
+	expect(readSnapshot(JSON.stringify(valid))).toEqual(snapshot());
+	for (const data of [{}, { ...valid, errors: [{}] }, { data: { repository: { pullRequest: { headRefOid: revision.head } } } }]) {
 		expect(() => readSnapshot(JSON.stringify(data))).toThrow("Incomplete");
 	}
 });

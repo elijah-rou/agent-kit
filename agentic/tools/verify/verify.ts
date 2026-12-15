@@ -1,12 +1,21 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { Database } from "bun:sqlite";
 
 export const VERDICTS = ["live-ui-verified", "unit-test-verified", "countersigned", "type-check-only", "verifier-blocked", "verifier-failed"] as const;
 export type Verdict = typeof VERDICTS[number];
 export const SHA = /^[a-f0-9]{40}$/;
 export const SLUG = /^[\w-][\w.-]*\/[\w-][\w.-]*$/;
+
+export function rejectDuplicates(tokens: readonly { kind: string; name?: string }[]) {
+	const seen = new Set<string>();
+	for (const token of tokens) {
+		if (token.kind !== "option" || !token.name) continue;
+		if (seen.has(token.name)) throw new Error("Repeated option --" + token.name);
+		seen.add(token.name);
+	}
+}
 
 export const POLICY_PATHS = [
 	".*/skills/verify-*",
@@ -92,7 +101,7 @@ export function record(file: string, revision: Revision, policy: boolean, verdic
 	if (policy && (verdict === "unit-test-verified" || verdict === "live-ui-verified")) {
 		throw new Error("Verification policy changed. Record verifier-blocked and obtain explicit user review of this patch.");
 	}
-	mkdirSync(join(file, ".."), { recursive: true, mode: 0o700 });
+	mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
 	const db = new Database(file);
 	try {
 		db.run("PRAGMA busy_timeout=3000");
@@ -101,11 +110,13 @@ export function record(file: string, revision: Revision, policy: boolean, verdic
 			patch TEXT, verdict TEXT, evidence TEXT, risk TEXT, recorded_at TEXT DEFAULT CURRENT_TIMESTAMP)`);
 		db.transaction(() => {
 			const prior = latest(db, revision);
-			if (verdict === "countersigned" && (approvedPatch !== revision.patch || prior?.verdict !== "verifier-blocked" || !sameRevision(revision, prior))) {
-				throw new Error("A countersign requires the user's exact --patch and a blocked verdict for this revision");
+			const current = prior && sameRevision(revision, prior) ? prior : null;
+			const risk = high || policy || current?.risk === "high" ? "high" : "routine";
+			if (verdict === "countersigned" && approvedPatch !== revision.patch) throw new Error("Expected the user's exact --patch");
+			if (current?.verdict === verdict && current.evidence === evidence && current.risk === risk) return;
+			if (verdict === "countersigned" && current?.verdict !== "verifier-blocked") {
+				throw new Error("A countersign requires a blocked verdict for this revision");
 			}
-			const risk = high || policy || (prior && sameRevision(revision, prior) && prior.risk === "high") ? "high" : "routine";
-			if (prior && sameRevision(revision, prior) && prior.verdict === verdict && prior.evidence === evidence && prior.risk === risk) return;
 			db.query("INSERT INTO evidence (repo,pr,head,base,target,patch,verdict,evidence,risk) VALUES (?,?,?,?,?,?,?,?,?)")
 				.run(revision.repo, revision.pr, revision.head, revision.base, revision.target, revision.patch, verdict, evidence, risk);
 		}).immediate();

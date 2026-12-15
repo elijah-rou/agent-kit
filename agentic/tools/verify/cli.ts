@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 import { parseArgs } from "node:util";
 import { blockers, queryArgs, readSnapshot } from "./ready.ts";
-import { gate, githubSlug, inspectPatch, ledgerPath, POLICY_PATHS, readLedger, record, run, SHA, VERDICTS, type Verdict } from "./verify.ts";
+import { gate, githubSlug, inspectPatch, ledgerPath, POLICY_PATHS, readLedger, record, rejectDuplicates, run, SHA, VERDICTS, type Verdict } from "./verify.ts";
 
 const usage = `Usage: agentic verify <command> PR [options]
   status PR
@@ -19,10 +19,11 @@ Policy paths require a countersign (case-insensitive, * within a segment):
 No command authorizes publication or landing.`;
 
 function parse(args: string[]) {
-	const { positionals, values } = parseArgs({ args, allowPositionals: true, options: {
+	const { positionals, values, tokens } = parseArgs({ args, tokens: true, allowPositionals: true, options: {
 		head: { type: "string" }, risk: { type: "string" }, verdict: { type: "string" },
 		evidence: { type: "string" }, patch: { type: "string" }, "no-ci": { type: "boolean" },
 	} });
+	rejectDuplicates(tokens);
 	const [command, number] = positionals;
 	const allowed = command === "ready" ? ["head", "risk", "no-ci"] : command === "record" ? ["head", "risk", "verdict", "evidence", "patch"] : [];
 	const invalid = positionals.length !== 2 || !["record", "status", "ready"].includes(command)
@@ -42,7 +43,7 @@ function verify(options: ReturnType<typeof parse>) {
 	const repo = githubSlug(git("remote", "get-url", "origin"));
 	if (!repo) throw new Error("Expected a GitHub origin");
 	const file = ledgerPath(git("rev-parse", "--path-format=absolute", "--git-common-dir"));
-	const read = () => JSON.parse(run("gh", ["pr", "view", String(pr), "-R", repo, "--json", "headRefOid,baseRefOid,baseRefName,state"]).toString());
+	const read = () => JSON.parse(run("gh", ["pr", "view", String(pr), "-R", "github.com/" + repo, "--json", "headRefOid,baseRefOid,baseRefName,state"]).toString());
 	const before = read();
 	const { headRefOid: head, baseRefOid: base, baseRefName: target, state } = before;
 	if (!target || !state || (expected && expected !== head)) throw new Error("Missing PR details or head changed");
@@ -63,7 +64,7 @@ function verify(options: ReturnType<typeof parse>) {
 	}
 	const entry = readLedger(file, revision);
 	const local = gate(revision, entry, !!policy.length);
-	console.log("Local evidence", local.state, local.verdict ?? "", local.risk);
+	console.log("Local evidence", local.state, local.verdict ?? "", high || policy.length ? "high" : local.risk);
 	if (command === "status") return local.state === "pass" ? 0 : 1;
 	const snapshot = readSnapshot(run("gh", queryArgs(repo, pr)).toString());
 	const reasons = blockers(revision, local, snapshot, { high, noCI: options["no-ci"] });

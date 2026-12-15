@@ -35,13 +35,16 @@ export interface Snapshot {
 
 export function queryArgs(slug: string, pr: number) {
 	const [owner, repo] = slug.split("/");
-	return ["api", "graphql", "-f", "query=" + readinessQuery, "-f", "owner=" + owner, "-f", "repo=" + repo, "-F", "number=" + pr];
+	return ["api", "graphql", "--hostname", "github.com", "-f", "query=" + readinessQuery, "-f", "owner=" + owner, "-f", "repo=" + repo, "-F", "number=" + pr];
 }
 
 export function readSnapshot(text: string): Snapshot {
 	const response = JSON.parse(text);
 	const pr = response.data?.repository?.pullRequest;
-	if (!pr || response.errors?.length) throw new Error("Incomplete GitHub response");
+	if (!pr || response.errors?.length || !["OPEN", "CLOSED", "MERGED"].includes(pr.state) ||
+		typeof pr.isDraft !== "boolean" || !pr.headRefOid || !pr.baseRefOid || !pr.baseRefName ||
+		!Array.isArray(pr.commits?.nodes) || !Array.isArray(pr.reviewThreads?.nodes) ||
+		!Array.isArray(pr.latestOpinionatedReviews?.nodes)) throw new Error("Incomplete GitHub response");
 	return pr;
 }
 

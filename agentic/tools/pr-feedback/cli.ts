@@ -49,6 +49,7 @@ function parseArgs(args: readonly string[]): Parsed {
 				flags.json = true;
 				break;
 			case "--repo":
+				if (repo !== undefined) return { kind: "usage", error: "pass at most one --repo" };
 				repo = args[index + 1];
 				index += 1;
 				if (repo === undefined || !REPO_PATTERN.test(repo)) return { kind: "usage", error: "--repo needs owner/name" };

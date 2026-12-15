@@ -39,6 +39,8 @@ test("blocked evidence, approval and failures are preserved and isolated by repo
 	expect(() => write("countersigned", revision.base)).toThrow("exact");
 	expect(() => record(file, { ...revision, head: revision.base }, true, "countersigned", "proof", true, revision.patch)).toThrow("blocked");
 	write("countersigned", revision.patch);
+	write("countersigned", revision.patch);
+	expect(() => write("countersigned", revision.base)).toThrow("exact");
 	expect(readLedger(file, revision)?.verdict).toBe("countersigned");
 	expect(readLedger(file, { ...revision, repo: "other/app" })).toBeNull();
 	const db = new Database(file, { readonly: true });
@@ -169,4 +171,11 @@ test("moving a discovery link out of policy still requires explicit countersign"
 	const id = f.entry()!.patch;
 	expect(f.submit(head, "countersigned", "--patch", id).status).toBe(0);
 	expect(f.cli("status", "7").status).toBe(0);
+});
+
+test("a repeated option cannot override the approved target or verdict", () => {
+	const f = fixture();
+	expect(f.submit(f.base, "unit-test-verified", "--head", f.head).status).toBe(2);
+	expect(f.submit(f.head, "verifier-failed", "--verdict=unit-test-verified").status).toBe(2);
+	expect(f.entry()).toBeNull();
 });

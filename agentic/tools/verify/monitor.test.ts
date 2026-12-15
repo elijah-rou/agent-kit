@@ -1,4 +1,6 @@
 import { expect, test } from "bun:test";
+import { spawnSync } from "node:child_process";
+import { join } from "node:path";
 import { parse, watch, outcome } from "../pr-feedback/watch.ts";
 import { snapshot, revision } from "./fixtures.ts";
 
@@ -59,4 +61,12 @@ test("unknown scope and unbounded waits are rejected", () => {
 	for (const bad of [[], ["7"], [...args, "8"], [...args, "--all"], [...args, "--timeout", "0"], [...args, "--interval", "-1"]]) {
 		expect(() => parse(bad)).toThrow();
 	}
+});
+
+test("a second repository or head cannot redirect a watch", () => {
+	expect(() => parse([...args, "--repo", "other/app"])).toThrow();
+	expect(() => parse([...args, "--head=" + revision.base])).toThrow();
+	const feedback = join(import.meta.dir, "../pr-feedback/cli.ts");
+	const run = spawnSync(process.execPath, [feedback, "7", "--repo", revision.repo, "--repo", "other/app"], { env: { PATH: "/nonexistent" } });
+	expect(run.status).toBe(2);
 });

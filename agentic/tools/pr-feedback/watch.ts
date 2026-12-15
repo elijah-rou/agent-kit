@@ -2,7 +2,7 @@ import { parseArgs, promisify } from "node:util";
 import { execFile } from "node:child_process";
 import { setTimeout as sleep } from "node:timers/promises";
 import { checks, queryArgs, readSnapshot, reviewBlockers, type Snapshot } from "../verify/ready.ts";
-import { SLUG, SHA } from "../verify/verify.ts";
+import { rejectDuplicates, SLUG, SHA } from "../verify/verify.ts";
 
 const usage = `Usage: agentic watch-pr PR --repo owner/name --head SHA [--checks-only] [--timeout SECONDS] [--interval SECONDS]
 Read one PR until checks settle or action is needed. Prints one JSON result.
@@ -10,10 +10,11 @@ Defaults to 900 seconds, polling every 15 seconds. No write or approval.
 Exit 0 settled, 1 needs attention, 2 invalid arguments, 5 timeout, 130 cancelled.`;
 
 export function parse(args: string[]) {
-	const { values, positionals } = parseArgs({ args, allowPositionals: true, options: {
+	const { values, positionals, tokens } = parseArgs({ args, tokens: true, allowPositionals: true, options: {
 		repo: { type: "string" }, head: { type: "string" }, "checks-only": { type: "boolean" },
 		timeout: { type: "string", default: "900" }, interval: { type: "string", default: "15" },
 	} });
+	rejectDuplicates(tokens);
 	const { repo, head } = values;
 	const timeout = Number(values.timeout);
 	const interval = Number(values.interval);

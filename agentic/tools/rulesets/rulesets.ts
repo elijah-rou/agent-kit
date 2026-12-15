@@ -27,10 +27,10 @@ export function desiredRuleset(): Ruleset {
 }
 
 /** Rule types the existing ruleset lacks or has beyond the desired one. The desired rules take no parameters. */
-export function ruleDiff(current: readonly Rule[], desired: readonly Rule[]): { add: string[]; remove: string[] } {
+export function ruleDiff(current: readonly Rule[], desired: readonly Rule[]): { add: string[]; additional: string[] } {
 	const now = new Set(current.map((rule) => rule.type));
 	const want = new Set(desired.map((rule) => rule.type));
-	return { add: [...want].filter((type) => !now.has(type)), remove: [...now].filter((type) => !want.has(type)) };
+	return { add: [...want].filter((type) => !now.has(type)), additional: [...now].filter((type) => !want.has(type)) };
 }
 
 /**

@@ -29,7 +29,7 @@ Put `agentic/bin` on PATH with Bun and Git. GitHub commands need an authenticate
 | Command | Purpose |
 | --- | --- |
 | `agentic baseline audit DIR` | Inspect a repository. Explicit `apply` creates missing files without overwriting existing ones. |
-| `agentic rulesets plan OWNER/REPO` | Inspect default-branch protections. Only an explicitly authorized `apply` writes settings. |
+| `agentic rulesets plan OWNER/REPO` | Inspect default-branch protections. An explicitly authorized `apply` can create a missing baseline. It leaves existing protections intact. |
 | `agentic pr-feedback PR --repo OWNER/REPO` | Read checks, threads, annotations and retrieval gaps. |
 | `agentic watch-pr PR --repo OWNER/REPO --head SHA` | Wait on one revision for up to 15 minutes by default. One terminal event, no writes. |
 | `agentic verify status PR` | Inspect local evidence for a fetched PR in the current GitHub repository. |

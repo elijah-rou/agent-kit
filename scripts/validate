@@ -6,6 +6,5 @@ git diff --cached --check
 python3 scripts/check-public-safety --index
 python3 scripts/check-public-safety --worktree
 bun scripts/check-skills.ts
-python3 scripts/sync-codex.py --check
 bun test pi/tests
 bun test agentic skills scripts

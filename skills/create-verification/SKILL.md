@@ -1,0 +1,33 @@
+---
+name: create-verification
+description: Build and prove a reusable product harness for new apps, recurring manual release checks or missing end-to-end coverage. Skip ordinary unit tests, one-off checks and updates to existing exercises.
+---
+
+# Create repository verification
+
+Start with the smallest runnable check another contributor can repeat without your session. Inspect existing tests, CI, scripts and repository instructions. Reuse what works. When an existing exercise has fallen behind, use maintain-verification.
+
+## Discover the real path
+
+Identify who uses the feature, its entry points and the observable result. Find the actual build, startup, test and teardown commands, versions, inputs, fixtures, state locations and failure modes. Trace them to source and run them. Decide which result a stub or broken implementation could fake.
+
+Read the relevant recipe before choosing a harness.
+
+- [Commands, terminals and installers](references/cli-tui.md)
+- [Web, desktop and editor interfaces](references/web.md)
+- [Libraries, services, storage and concurrency](references/systems.md)
+- [Games and real-time simulation](references/games.md)
+
+## Leave a working exercise
+
+Prefer existing test targets and tooling. Give future agents a discoverable repository guide with the proven command and prerequisites. For involved journeys use `.agents/skills/verify-<app>/SKILL.md` where supported. If the directory is protected, use normal repository tools and link the exercise from a writable repository guide. Keep product code untouched for verification-only work.
+
+- Launch in disposable, isolated state. Seed the data the exercise requires. Check the actual revision, toolchain, instance ownership and meaningful readiness before driving it. Bound waits and report the cause of failure.
+- Drive the public entry point with representative valid and invalid inputs. Assert both the user-visible result and an independent side effect such as persisted data. Prove expected failures happen for the right reason.
+- Give the next agent one noninteractive entry point. A larger harness can expose launch, doctor, focused drives, filtered tests, repeat, all and cleanup as needed. For multiple paths, map each journey to prerequisites, commands, expected effects and hazards. See the [worked example](references/feature-map-example/README.md).
+- Identify passed, failed and unavailable cases. A missing seed or empty test selection is a broken check. Name genuinely external prerequisites for a skip. Never count skipped coverage as verified.
+- Clean up only resources this run owns, including on failure. Keep needed evidence private, separate from disposable state and safe to retain.
+
+## Prove the exercise
+
+Follow the written steps in a fresh environment. Confirm the intended tests actually ran. Make a controlled fault in a scratch copy, observe the expected failure and restore the good version. Run again to detect state leakage. Check that evidence survived, no resources leaked and unrelated state stayed intact after both outcomes. Document commands actually exercised and any missing proof. Changes to verification policy need independent review under the applicable repository rules.

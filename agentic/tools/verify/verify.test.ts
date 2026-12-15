@@ -54,7 +54,8 @@ test("blocked evidence, approval and failures are preserved and isolated by repo
 test("discovery links, policy text, tools and adapters are protected by exact path", () => {
 	const paths = [".pi/skills/verify-app", ".Agents/skills/Verify-app/SKILL.md", ".codex/skills/verify-app/features",
 		".agents/skills/verify-app/features/README.md", "skills/verification/SKILL.md", "skills/verification/references/pull-requests.md",
-		"agentic/tools/verify/cli.ts", "agentic/tools/verify", "agentic/bin/agentic", "codex/AGENTS.md", "pi/AGENTS.md"];
+		"agentic/tools/verify/cli.ts", "agentic/tools/verify", "agentic/bin/agentic", "instructions/AGENTS.md",
+		"codex/AGENTS.md", "pi/AGENTS.md", "opencode/AGENTS.md", "skills/create-verification/SKILL.md", "skills/maintain-verification/SKILL.md"];
 	expect(policyFiles([...paths, "agentic/tools/verifyx", "agentic/bin/agentic-old", ".agents/skills/verify-app/scripts/drive",
 		"x/.agents/skills/verify-app", ".agents/skills/other/SKILL.md", "docs/verify.md"])).toEqual(paths);
 });

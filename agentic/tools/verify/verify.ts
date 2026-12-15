@@ -24,7 +24,8 @@ export const POLICY_PATHS = [
 	".*/skills/verify-*/features/README.md",
 	"skills/verification/SKILL.md",
 	"skills/verification/references/pull-requests.md",
-	"codex/AGENTS.md", "pi/AGENTS.md",
+	"skills/create-verification/SKILL.md", "skills/maintain-verification/SKILL.md",
+	"instructions/AGENTS.md", "codex/AGENTS.md", "pi/AGENTS.md", "opencode/AGENTS.md",
 	"agentic/tools/verify/", "agentic/bin/agentic",
 ];
 

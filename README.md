@@ -1,6 +1,6 @@
 # Agent Kit
 
-Codex is the primary runtime. Pi uses the same [working principles](codex/AGENTS.md). One agent owns a task through verification. Describe the outcome and the target in ordinary language.
+Codex is the primary runtime. Pi and OpenCode share its [working principles](instructions/AGENTS.md) through relative symlinks. One agent owns a task through verification. Describe the outcome and the target in ordinary language.
 
 | Request | Stopping point |
 | --- | --- |
@@ -14,11 +14,21 @@ Codex is the primary runtime. Pi uses the same [working principles](codex/AGENTS
 
 ## What loads
 
-The only shared skill is [verification](skills/verification/SKILL.md). It covers debugging, product checks, removal, recovery and PR follow-through. Its reference pages are read when needed. [verify-agent-kit](.agents/skills/verify-agent-kit/SKILL.md) belongs only to this repository.
+The clients choose from four shared skills based on the task. You can ask for the outcome directly. Only the relevant technical references need to be opened.
 
-- **Codex** uses [AGENTS.md](codex/AGENTS.md), the [Astra 6.3 High defaults](codex/config.toml) and an optional [Persistent profile](codex/persistent.config.toml). Place the instructions and profiles in the Codex home, preserving unrelated settings. Expose only `skills/verification` in a user skill directory. Use `codex --profile persistent` for sustained reasoning. Choose other settings explicitly in the runtime.
-- **Pi** uses [the synchronized instructions](pi/AGENTS.md) in its agent directory. Add this repository as a local package and set provider `openai-codex`, model `gpt-6.3-astra` and thinking level `high`. The [package](package.json) exports one skill, a theme and twelve extensions for Git protection, PR feedback, validation, language diagnostics and navigation, output redaction, diffs, clipboard, PDFs, questions, usage and local completion notifications. Optional system tools include language servers, Poppler, a zsh `copy` helper and `modelusage`.
-- **Git protection** uses the Pi interceptor or a trusted Codex `PreToolUse` command hook matching `^Bash$`. Run `bun /absolute/path/to/agentic/tools/git-guard/cli.ts --codex-hook` with the event on stdin. It refuses recognizable attempts to skip Git hooks. Command matching is best effort. Keep runtime permissions, repository hooks and server protections in force.
+| Skill | When it helps |
+| --- | --- |
+| [code-design](skills/code-design/SKILL.md) | Writing or restructuring code and reviewing design. Covers invariants, direct control flow, data layout, deterministic execution, ownership and simplification. |
+| [verification](skills/verification/SKILL.md) | Reproducing a defect, checking behavior, testing removal, recovering from interruption or following a PR through review. |
+| [create-verification](skills/create-verification/SKILL.md) | Creating a repeatable exercise for an important path that existing checks cannot cover. |
+| [maintain-verification](skills/maintain-verification/SKILL.md) | Keeping existing checks and guides current as features change, and distinguishing stale tests from a product defect. |
+
+For example, adding a command to an existing CLI should update the affected exercise. A spelling fix needs only a direct check. A missing skill directory alone never requires adding a harness. [verify-agent-kit](.agents/skills/verify-agent-kit/SKILL.md) belongs only to this repository.
+
+- **Codex** uses [AGENTS.md](codex/AGENTS.md), the [Astra 6.3 High defaults](codex/config.toml) and an optional [Persistent profile](codex/persistent.config.toml). Place the instructions and profiles in the Codex home, preserving unrelated settings. Link each directory in [the shared skill list](package.json) under `pi.skills` into `~/.agents/skills/` by its directory name. Keep user-owned entries intact. Use `codex --profile persistent` for sustained reasoning. Choose other settings explicitly in the runtime.
+- **Pi** uses [the shared instructions](pi/AGENTS.md) in its agent directory. Add this repository as a local package and set provider `openai-codex`, model `gpt-6.3-astra` and thinking level `high`. The [package](package.json) exports the same four skills, a theme and twelve extensions for Git protection, PR feedback, validation, language diagnostics and navigation, output redaction, diffs, clipboard, PDFs, questions, usage and local completion notifications. Optional system tools include language servers, Poppler, a zsh `copy` helper and `modelusage`.
+- **OpenCode** uses [the same instructions](opencode/AGENTS.md), [Astra 6.3 High](opencode/opencode.json) and the same [shared skill links](https://opencode.ai/docs/skills/) as Codex. Link the instructions into the OpenCode config directory and preserve any personal instructions or [model settings](https://opencode.ai/docs/models/). Authenticate with the provider directly. Link [the guard](opencode/git-guard.ts) into the `plugins/` directory of an OpenCode 2 installation with [server plugin support](https://opencode.ai/docs/build/plugins/server). Keep the source checkout intact for relative imports.
+- **Git protection** uses the OpenCode permission hook, Pi interceptor or a trusted Codex `PreToolUse` command hook matching `^Bash$`. Run `bun /absolute/path/to/agentic/tools/git-guard/cli.ts --codex-hook` with the event on stdin. It refuses recognizable attempts to skip Git hooks. Command matching is best effort. Keep runtime permissions, repository hooks and server protections in force.
 
 When upgrading, replace only resources owned by the previous setup. Remove obsolete managed roles, skill links, hooks, jobs and package entries. Preserve unrelated settings, credentials, sessions and recovery copies. Confirm the actual loaded resources in a fresh session before using them.
 

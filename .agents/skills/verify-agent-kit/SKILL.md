@@ -13,7 +13,8 @@ Use a clean, trusted base checkout for the verifier. Create a detached Git workt
 
 The runner checks both revisions and clean trees before and after. It uses temporary state, checks public entry points and executes the candidate's validation. Save stdout as a private receipt outside the checkout. A successful run covers these exercises only. Never let a changed verifier certify its own policy.
 
-- Compare shipped instructions and resources with the agreement. Check loaded profiles in temporary homes using the installed clients. Report separately any live interaction or model trial.
+- Compare shipped instructions and resources with the agreement. Check loaded profiles in temporary homes using the installed clients. Follow the [skill trials](references/skill-trials.md) for changes to automatic selection. Report actual reads and behavior separately from discovery.
+- For OpenCode, use an isolated home, an offline Responses fixture and the real CLI in standalone mode. Inspect the sent model, reasoning effort, instructions and skill catalog. Request each skill, permit an ordinary shell read and deny a hook bypass. Inspect the returned skill bodies and filesystem effects. Keep existing user config and provider credentials out of the fixture.
 - For Git or CLI changes, check allowed, denied and malformed events. Verify effects by inspecting Git and files independently. Exercise timeouts, late and duplicate events and changed revisions. For a regression, demonstrate failure before the fix and success after it.
 - For GitHub changes, also read the named PR with trusted tools and compare its head, reviews and checks with GitHub. Use an isolated clone for any local evidence writes. Never change live rules, post a status, merge or record a passing verdict as part of a smoke test.
 

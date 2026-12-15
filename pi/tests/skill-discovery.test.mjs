@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -14,10 +14,12 @@ test("repository skills parse and load through the installed Pi consumer", { ski
   assert.deepEqual(diagnostics, []);
   const expected = readdirSync(dir).filter(name => existsSync(join(dir, name, "SKILL.md"))).sort();
   assert.deepEqual(skills.map(skill => skill.name).sort(), expected);
-  assert.deepEqual(expected, ["verification"]);
+  const { pi } = JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8"));
+  assert.deepEqual(pi.skills.map(entry => entry.slice("./skills/".length)).sort(), expected);
+  for (const skill of skills) assert.ok(!skill.disableModelInvocation, skill.name);
 });
 
-test("Pi deduplicates skill links found in both .pi and .agents skill folders and retains manual invocation", { skip: !runtime || !existsSync(runtime) }, async () => {
+test("Pi deduplicates skill links found in both .pi and .agents skill folders without suppressing implicit invocation", { skip: !runtime || !existsSync(runtime) }, async () => {
   const { loadSkills } = await import(pathToFileURL(runtime).href);
   const root = mkdtempSync(join(tmpdir(), "shared-skills-"));
   try {
@@ -31,7 +33,7 @@ test("Pi deduplicates skill links found in both .pi and .agents skill folders an
     const { skills, diagnostics } = loadSkills({ cwd: root, agentDir: join(root, ".pi/agent"), includeDefaults: false, skillPaths: paths });
     assert.deepEqual(diagnostics, []);
     assert.deepEqual(skills.map(skill => skill.name).sort(), names);
-    assert.ok(!skills[0].disableModelInvocation);
+    for (const skill of skills) assert.ok(!skill.disableModelInvocation, skill.name);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

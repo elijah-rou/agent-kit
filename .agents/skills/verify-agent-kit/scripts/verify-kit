@@ -57,12 +57,18 @@ def drive(root, scratch):
     print("PASS allowed, denied and malformed Bash events")
 
     manifest = json.loads((root / "package.json").read_text())
-    require(manifest["pi"]["skills"] == ["./skills/verification"], "Unexpected exports")
-    require((root / "pi/AGENTS.md").read_bytes() == (root / "codex/AGENTS.md").read_bytes(),
-            "Inconsistent instructions")
-    require(list((root / "skills").rglob("SKILL.md")) == [root / "skills/verification/SKILL.md"],
+    names = ["code-design", "create-verification", "maintain-verification", "verification"]
+    exports = ["./skills/" + name for name in names]
+    require(sorted(manifest["pi"]["skills"]) == exports, "Unexpected exports")
+    source = root / "instructions/AGENTS.md"
+    require(source.is_file() and not source.is_symlink(), "Missing instruction source")
+    for runtime in ("codex", "pi", "opencode"):
+        link = root / runtime / "AGENTS.md"
+        require(link.is_symlink() and os.readlink(link) == "../instructions/AGENTS.md"
+                and link.samefile(source), f"Unexpected instruction link for {runtime}")
+    require(sorted((root / "skills").rglob("SKILL.md")) == [root / path / "SKILL.md" for path in exports],
             "Unexpected skill on disk")
-    print("PASS runtime copies and deployed skill set")
+    print("PASS shared instructions and deployed skill set")
     result = run(root / "scripts/validate", cwd=root)
     for line in result.splitlines():
         if line.strip().endswith((" pass", " skip", " fail")):

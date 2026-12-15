@@ -52,3 +52,7 @@ Preconditions:
 - `pr-risk` prints P rounded to two places; at exactly `0.30` either decision is consistent, so only the agreement of verb, comparison, and exit code is checked there.
 - A passing `countersigned` verdict is never recorded here: the contract step checks when one is allowed, and `agentic/tools/verify/verify.test.ts` records and gates one against a fake `gh`.
 - `rulesets apply` writes GitHub: the contract step checks what it would apply, never that it applies it.
+
+## Codex and Pi preflight
+
+Run `bun test agentic/tools/verify` on the candidate for replayed ledger, review, CI and monitor transitions. For a live read-only check, run `agentic verify ready NUMBER --head FULL_SHA` against the current origin PR. Without a passing ledger entry, it must return nonzero even on green CI. Never create approvals or merge to exercise this feature.

@@ -5,11 +5,10 @@ function command(input: unknown): string {
 	return typeof (input as any)?.command === "string" ? (input as any).command : "";
 }
 
-// Pi marks a native child in its environment and names its role; the shared policy decides what that
-// actor may run (Claude Code's PreToolUse hook applies the same policy from the event's agent fields).
+// A legacy child marker never confers publication rights in Pi.
 function actor(): Actor {
 	const child = process.env.PI_SUBAGENT_CHILD === "1" || process.env.PI_SUBAGENT_CHILD === "true";
-	return child ? { kind: "child", role: process.env.PI_SUBAGENT_CHILD_AGENT } : { kind: "main" };
+	return child ? { kind: "child", role: undefined } : { kind: "main" };
 }
 
 // Pi's bash tool has no editor to answer, so an editor-opening git command would hang. Claude Code's

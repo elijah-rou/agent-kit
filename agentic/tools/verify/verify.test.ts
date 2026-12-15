@@ -237,8 +237,7 @@ describe("verdicts", () => {
 	});
 });
 
-// The CLI against a fake gh that answers only `pr view` and `pr diff`: any `gh api` call (the forge
-// status the retired merge-gate read and publish wrote) fails the command.
+// The fake accepts only PR reads. The ready fixture also supplies a read-only GraphQL response.
 describe("agentic verify, end to end", () => {
 	const DIFF = "diff --git a/x b/x\nindex 0000001..0000002 100644\n--- a/x\n+++ b/x\n@@ -1 +1 @@\n-a\n+b\n";
 	const OTHER_DIFF = DIFF.replace("+b", "+c");
@@ -252,16 +251,18 @@ describe("agentic verify, end to end", () => {
 		mkdirSync(bin);
 		mkdirSync(repo);
 		spawnSync("git", ["init", "-q"], { cwd: repo });
+		spawnSync("git", ["remote", "add", "origin", "https://github.com/o/r"], { cwd: repo });
 		const fake = { head, state, diff };
 		const write = (file = "view.json", sha = fake.head, state = fake.state) => writeFileSync(join(root, file), JSON.stringify({ headRefOid: sha, headRefName: "agent/x", state }));
 		write();
 		writeFileSync(join(root, "diff.patch"), fake.diff);
-		writeFileSync(join(bin, "gh"), `#!/bin/sh\ncase "$1 $2" in\n"pr view") cat "${root}/view.json";;\n"pr diff") if [ -e "${root}/diff.fails" ]; then echo "fake gh: pr diff failed" >&2; exit 1; fi; cat "${root}/diff.patch"; if [ -f "${root}/next.json" ]; then mv "${root}/next.json" "${root}/view.json"; fi;;\n*) echo "fake gh: unexpected gh $*" >&2; exit 1;;\nesac\n`);
+		writeFileSync(join(bin, "gh"), `#!/bin/sh\ncase "$1 $2" in\n"pr view") cat "${root}/view.json";;\n"pr diff") if [ -e "${root}/diff.fails" ]; then echo "fake gh: pr diff failed" >&2; exit 1; fi; cat "${root}/diff.patch"; if [ -f "${root}/next.json" ]; then mv "${root}/next.json" "${root}/view.json"; fi;;\n"api graphql") cat "${root}/graphql.json";;\n*) echo "fake gh: unexpected gh $*" >&2; exit 1;;\nesac\n`);
 		chmodSync(join(bin, "gh"), 0o755);
 		const env = { PATH: `${bin}:${process.env.PATH}`, AGENTIC_ORCH_STORE: join(root, "orch"), HOME: root };
 		const cli = (args: string[], agent = "verifier-1") => spawnSync(process.execPath, [join(import.meta.dir, "cli.ts"), ...args, "--repo", "o/r"], { cwd: repo, encoding: "utf8", env: { ...env, AGENTIC_AGENT_ID: agent } });
 		return {
 			cli,
+			snapshot: (pullRequest: unknown) => writeFileSync(join(root, "graphql.json"), JSON.stringify({ data: { repository: { pullRequest } } })),
 			duringDiff: (sha: string, state = "OPEN") => write("next.json", sha, state),
 			moveHead: (sha: string) => ((fake.head = sha), write()),
 			changePatch: (text = OTHER_DIFF) => writeFileSync(join(root, "diff.patch"), text),
@@ -296,6 +297,30 @@ describe("agentic verify, end to end", () => {
 		pr.moveHead("b".repeat(40));
 		const moved = pr.cli(["status", "7"]);
 		expect([moved.status, moved.stdout.includes("ledger void (live-ui-verified on aaaaaaaaaaaa)")]).toEqual([1, true]);
+	});
+
+	test("ready binds a GitHub snapshot to a local verdict and never writes a new row", () => {
+		const pr = setup();
+		const oid = "a".repeat(40);
+		const ready = ["ready", "7", "--head", oid];
+		const pageInfo = { hasNextPage: false };
+		const review = { author: { login: "peer" }, state: "APPROVED", commit: { oid } };
+		const snapshot = {
+			state: "OPEN", isDraft: false, author: { login: "author" }, headRefOid: oid, mergeStateStatus: "CLEAN",
+			commits: { nodes: [{ commit: { oid, statusCheckRollup: { state: "SUCCESS", contexts: { totalCount: 1 } } } }] },
+			reviewThreads: { pageInfo, nodes: [] }, reviewDecision: null,
+			latestOpinionatedReviews: { pageInfo, nodes: [review] },
+		};
+		pr.snapshot(snapshot);
+		expect(pr.cli(["ready", "7"]).status).toBe(2);
+		expect(pr.cli(ready).status).toBe(1);
+		expect(pr.cli(["record", "7", "--verdict", "unit-test-verified", "--evidence", "test.log"]).status).toBe(0);
+		expect(pr.cli(ready).status).toBe(0);
+		pr.snapshot({ ...snapshot, reviewDecision: "CHANGES_REQUESTED" });
+		expect(pr.cli(ready).status).toBe(1);
+		pr.snapshot({ ...snapshot, headRefOid: "b".repeat(40) });
+		expect(pr.cli(ready).status).toBe(1);
+		expect(pr.ledger()).toHaveLength(1);
 	});
 
 	test("a rebase during diff invalidates status even when the patch is identical", () => {
@@ -391,7 +416,7 @@ describe("agentic verify, end to end", () => {
 		const pr = setup();
 		const publish = pr.cli(["publish", "7"]);
 		expect(publish.status).toBe(2);
-		expect(publish.stderr).toContain("Usage: verify <record | status> <pr>");
+		expect(publish.stderr).toContain("Usage: verify <record | status | ready> <pr>");
 		expect(pr.ledger()).toEqual([]);
 	});
 

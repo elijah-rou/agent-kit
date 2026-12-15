@@ -1,6 +1,6 @@
 # Skill catalog
 
-agent-kit's skills, instructions, and subagent roles reach two runtimes through different lists: Claude Code gets the entries in `claude/skills.txt` and the roles in `claude/agents/`, and Pi loads every skill under the package's `pi.skills` directories. A repository's own skills under `.agents/skills/` reach Pi directly and reach Claude Code through a link in `.claude/skills/`. Every exported skill must load: valid frontmatter named after its directory, references that exist, and runtime-neutral text in Claude's export.
+agent-kit's skills, instructions, and subagent roles reach three runtimes. Codex uses codex/AGENTS.md and verification. Claude Code gets the entries in `claude/skills.txt` and the roles in `claude/agents/`, and Pi loads only the verification entry in the package manifest. A repository's own skills under `.agents/skills/` reach Pi directly and reach Claude Code through a link in `.claude/skills/`. Every exported skill must load: valid frontmatter named after its directory, references that exist, and runtime-neutral text in Claude's export.
 
 ## Sub-features
 

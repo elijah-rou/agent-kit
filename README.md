@@ -5,8 +5,8 @@ Instructions, skills, Pi extensions, and Claude Code mods for Codex, Pi and Clau
 
 | Path | Used by | Contents |
 | --- | --- | --- |
-| `skills/` | Pi, Claude | Shared skills; licenses for adapted skills sit alongside them |
-| `pi/` | Pi | `AGENTS.md`, worktree guidance, extensions and their tests, prompt, theme |
+| `skills/` | Codex, Pi, Claude | Shared skills; licenses for adapted skills sit alongside them |
+| `pi/` | Pi | `AGENTS.md`, extensions, tests and theme |
 | `claude/` | Claude Code | `CLAUDE.md`, exported skills and adaptations, the trial-tools Mod, status line |
 | `agentic/` | You and agents | The `agentic` CLI: `rulesets` (the GitHub backstop) and `upstream-drift` (changes in adapted upstream skills) |
 
@@ -39,7 +39,7 @@ scanned").
 Codex and Pi infer the workflow from the requested outcome. Work stays local by default.
 Explicitly authorized PR work uses `agentic watch-pr` for monitoring and
 `agentic verify status` for the exact revision alongside independent review and CI.
-The [legacy guide](docs/guide/README.md) describes Claude's separate workflow.
+See the [working guide](docs/guide/README.md) for setup, verification and examples.
 
 ## Develop
 
@@ -53,28 +53,3 @@ with Bun, the runtime the kit runs on. An install picks up a change once it upda
 
 Repository-authored files are MIT licensed. Adapted skills keep their upstream licenses; see
 [skills/README.md](skills/README.md).
-
-## Codex
-
-Link `codex/AGENTS.md` and each `codex/agents/*.toml` into the corresponding paths under
-`$CODEX_HOME` (default `~/.codex`). Link each directory listed in `claude/skills.txt` by basename
-under `~/.agents/skills`. Keep existing user files. Roles inherit the active model. The three
-review and exploration roles request a read-only sandbox. Run `python3 scripts/sync-codex.py`
-after changing working rules, roles or manual invocation flags. Validation checks the rendered files.
-Claude binary mods, status line and transcript readers are runtime-specific.
-
-### Pi role parity
-
-The Pi package declares seven shared roles under `pi.subagents.agents`. Pi keeps its
-supervisor-aware `autopilot-owner` and existing specialists. Refresh shared roles with
-`python3 scripts/sync-codex.py`. Pi uses its configured child model and each role's
-thinking level. Explore and both reviewers only have read, grep, find and ls.
-The role-guidance extension adds instructions before a turn and the code-design
-reminder after the first successful edit or write in each session.
-
-## Codex and Pi simplified profile
-
-Edit codex/AGENTS.md and run python3 scripts/sync-codex.py to refresh Pi.
-Only verification is shared by default. Repository procedures remain local.
-The existing specialist definitions, workflow prompts and routing extensions
-are retained as inactive references for these runtimes. Claude retains its own profile.

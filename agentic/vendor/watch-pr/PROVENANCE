@@ -23,3 +23,5 @@ Changes from upstream:
 
 Not carried over: upstream's `typecheck` script (`tsc --project watch-pr/tsconfig.json`), which
 needs the typescript and bun-types dev dependencies. Tests run with `bun test agentic/vendor`.
+
+Local change: --terminal-only limits monitoring to one named PR, suppresses progress events and defaults to a finite wait. Existing modes keep their original defaults.

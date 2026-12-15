@@ -35,7 +35,7 @@ its own repository.
 - `agentic/`: the CLI (`agentic/bin/agentic`) and its tools under `agentic/tools/`. `agentic/vendor/` holds
   copies of pstack's `orch` and `watch-pr`; each `PROVENANCE` keeps its `key: value` lines first and lists every
   local change.
-- `pi/`: Pi extensions and their tests, prompts, themes, and `WORKTREE_STREAMS.md`.
+- `pi/`: Pi extensions, tests and themes.
 - `docs/adr/`: decisions at one-way doors. `docs/design/` and `docs/analysis/` are working documents, and the
   dated analyses are historical. `docs/guide/` is the user guide: update it when how the user prompts an
   agent, or where the agent stops for the user, changes.

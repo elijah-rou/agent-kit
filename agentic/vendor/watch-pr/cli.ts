@@ -27,6 +27,7 @@ export interface CliOptions {
   readonly pr: T.PrNumber | null;
   readonly mode: T.WatchMode;
   readonly stackPrs: readonly T.PrNumber[];
+  readonly terminalOnly: boolean;
   readonly statusOnly: boolean;
   readonly pretty: boolean;
   readonly polling: T.PollingOptions;
@@ -75,6 +76,7 @@ interface RawOptions {
   readonly sweepInterval: number;
   readonly timeout: number;
   readonly maxQueryErrors: number;
+  readonly terminalOnly: boolean;
   readonly statusOnly: boolean;
   readonly allowDraft: boolean;
   readonly pretty: boolean;
@@ -126,11 +128,14 @@ export function parseArgs(
       positiveInteger,
       5
     )
+    .option("--terminal-only", "emit only the final event for one named PR (default timeout 900s)", false)
     .option("--status-only", "print one status table and exit 0", false)
     .option("--allow-draft", "do not treat a draft as a merge gate", false)
     .option("--pretty", "render human text instead of JSON", false);
   program.parse(argv, { from: "user" });
   const raw = program.opts<RawOptions>();
+  if (raw.terminalOnly && (!raw.pr || raw.stack || raw.queuedStack || raw.statusOnly))
+    program.error("error: --terminal-only requires a single --pr target");
   if (raw.stackPrs !== undefined && !raw.queuedStack)
     program.error("error: --stack-prs requires --queued-stack");
   return {
@@ -139,12 +144,13 @@ export function parseArgs(
     pr: raw.pr ?? null,
     mode: raw.queuedStack ? "queued-stack" : raw.stack ? "stack" : "single",
     stackPrs: raw.stackPrs ?? [],
+    terminalOnly: raw.terminalOnly,
     statusOnly: raw.statusOnly,
     pretty: raw.pretty,
     polling: {
       interval: raw.interval,
       sweepInterval: raw.sweepInterval,
-      timeout: raw.timeout,
+      timeout: raw.terminalOnly && !raw.timeout ? 900 : raw.timeout,
       maxQueryErrors: raw.maxQueryErrors,
       allowDraft: raw.allowDraft,
     },
@@ -182,8 +188,9 @@ export async function main(
     return error.exitCode === 0 ? 0 : 64;
   }
   const render = options.pretty ? renderPretty : renderJson;
-  const emit = (verdict: T.ProgressVerdict): void =>
-    runtime.stdout(render(verdict));
+  const emit = (verdict: T.ProgressVerdict): void => {
+    if (!options.terminalOnly) runtime.stdout(render(verdict));
+  };
   let contexts: T.NonEmpty<T.PrContext>;
   try {
     const seed = await resolveContext({

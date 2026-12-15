@@ -1,6 +1,6 @@
 ---
 name: verification
-description: Select and exercise the affected behavior or integration boundary, tie evidence to the tested workspace and keep it free of account identifiers and secrets, run the repository's validate command before every push, and separate worker feedback from parent acceptance. Use for code behavior changes, defects, reliability claims, integrations, and final acceptance. Simple prose or preference edits need their focused artifact or consumer check, not a separate verification workflow.
+description: Verify a behavior change, bug fix, integration or pull request. Reproduce the symptom, exercise the affected surface, iterate on failures and check the integrated result.
 ---
 
 # Verification
@@ -20,7 +20,13 @@ Identify the intended outcome, changed workspace, affected runtime surfaces, ris
 
 A parser cannot prove a setting is consumed. A stubbed integration can prove control flow but not external service compatibility or real latency. State those distinctions rather than inflating the claim. Avoid unrelated suites and repeat checks only after relevant changes, failures, or material evidence gaps, or when the repository requires them.
 
-When the repository has a verification skill under `.agents/skills/verify-*/`, use it for every runtime journey: drive the change through its commands, cover each entry point its `features/` map lists for the affected feature, and keep evidence where it says. When the map lacks the affected feature, drive it through the skill's launch and doctor with the closest recipe, and report the missing map entry. A throwaway script you write around its control CLI to do what the CLI cannot (build and run the tests in its environment, repeat a check to sample a flaky failure, compare its toolchain with CI's) is a harness gap: finish the check with it, then report the gap and what the script did. When you find a harness gap or a missing map entry, offer `maintain-verification` under "Needs you" so the user can run it. That user-invoked pass brings the verify skill up to the current contract; do not migrate the verify skill or run that workflow as part of your task. Verify on the surface the change affects. A check on another surface, or an inconclusive one, is not a pass; report it as such.
+Use the repository’s verification procedure for runtime journeys. Follow the affected feature map, launch and diagnostic commands. If coverage is missing, drive the closest real journey with the available tools and report the gap. Keep a short reproducer when useful. Never count an inconclusive result or a different surface as a pass.
+
+## Iterate on evidence
+
+Run the cheapest check that would catch the fault. For a new test of a critical invariant, demonstrate failure against the previous implementation or a controlled fault in a disposable fixture. Save the minimal replay command. For timing bugs, control event order and test stale results, cancellation and duplicate delivery.
+
+Fix the cause, rerun the failing case and check the integrated result. If two attempts based on the same assumption fail, change the hypothesis or instrument the missing boundary. Stop a loop that cannot produce new evidence. For a UI defect, inspect the affected interaction before and after, including relevant sibling surfaces and fallbacks. Keep recordings private and use synthetic data when possible.
 
 ## Establish the problem before the fix
 
@@ -36,14 +42,24 @@ When you write, change, or keep a test, read `references/test-behavior-not-imple
 
 ## Validate before every push
 
-Every repository has one local validate entry point, and CI runs the same command: the one the repository's `AGENTS.md` names, which `repo-baseline` creates as `scripts/validate`. It is the repository's definition of "the checks pass", so run it rather than assembling its parts yourself.
+Every repository has one local validate entry point, and CI runs the same command: the one the repository names, often `scripts/validate`. It is the repository's definition of "the checks pass", so run it rather than assembling its parts yourself.
 
 - Commit first, then run validate on the committed head with a clean worktree, so the result describes a commit rather than uncommitted edits. Note its short SHA (`git rev-parse --short HEAD`) and the outcome.
 - Push only a head that validate passed on this host. On a failure, fix it and run validate again. A missing tool is a failure too, not a pass: install it where your authority allows, or do not push and report the head blocked with the missing tool. Only a part of validate that targets another platform (a container or OS the host is not) may be left to CI; name that part in the verification notes.
 - Where the repository provides a container mode of validate for another platform its CI covers, run that too when the change could behave differently there (paths, shells, filesystems, native code).
 - In the pull request's verification notes, name the command, its outcome, and the short SHA it ran on, and update them for each new head you push.
-- CI then confirms the local result. A CI failure on a SHA whose local validate passed is environment or flake until shown otherwise: rerun it once, then diagnose it by comparing the two runs' toolchain versions, platform, and environment before changing code (`babysit-and-ship`'s CI rule).
-- A repository with no validate entry point gets one from `repo-baseline`. Until then, run the checks its CI runs and report the missing entry point as a gap.
+- Diagnose failed CI using the failing step and logs. Retry a plausible transient failure once. Recheck the current head after every change and limit feedback fixes to the agreed scope.
+- If there is no validate entry point, run applicable CI checks and state what remains uncovered.
+
+## Follow a PR through the requested endpoint
+
+Use this procedure when the active instructions require `agentic verify ready`. No user command is needed. Identify the repository, exact PR and requested endpoint from the conversation. Preparing a change ends locally. Opening a PR ends with its verified URL unless monitoring or landing is part of the request.
+
+- For authorized monitoring, use `agentic pr-feedback NUMBER --repo OWNER/REPO`. Reproduce actionable feedback before editing. Preserve scope. After two focused re-reviews, report unresolved findings rather than starting a fresh broad review.
+- When CI is pending, run one foreground `agentic watch-pr --owner OWNER --repo REPO --pr NUMBER --terminal-only`. Wait on process completion. Its default deadline is 15 minutes. On timeout check progress before extending. Stop cancels the wait. No separate scheduler is required.
+- After a signal or interruption, re-read the PR, owner, branch and full head. Check whether the effect already occurred before retrying. A watcher exit alone establishes no readiness. Invalidate affected evidence after changes.
+- For authorized landing only, use the trusted installed CLI outside the proposed change. Run `agentic verify ready NUMBER --head FULL_SHA` from the matching origin checkout. It checks the local ledger, CI, GitHub approval on that revision, unresolved threads and merge state. Check reviewer independence yourself. A different login alone cannot establish it. Never supply your own approval or bypass missing evidence.
+- Confirm authority and use a merge conditional on the verified SHA. Inspect the resulting state. Never retry a denied action by another route.
 
 ## Keep evidence free of identifiers and secrets
 
@@ -58,8 +74,8 @@ Verification evidence, logs, receipts, and commit metadata never hold account id
 
 ## Accept the integrated result
 
-Workers use the fastest sufficient inner loop. The root parent independently runs and inspects the authoritative affected boundary on the final integrated workspace. Checked child evidence is useful feedback, not runtime proof. Review does not replace this acceptance step.
+Run and inspect the authoritative check yourself on the final integrated workspace. External reports can help diagnosis. They cannot replace observing the changed behavior. When landing requires an independent review, use an existing qualified review of this revision. Never approve your own work or invent a reviewer.
 
 Keep evidence bound to repository, revision, and the tested changes. Use existing receipt IDs when available; do not introduce receipt machinery just for a simple edit. Treat receipts as immutable attempt facts, not authority. Distinguish assertion failures, execution errors, unsupported tools, cancellations, and timeouts.
 
-Report exercised behavior, inspected artifacts, exact outcomes, and residual gaps. Once the affected checks pass, finish within the authorized scope. When a change needed a runtime journey and the repository has no verification skill, drive the journey with the tools at hand, then report the missing skill as an evidence gap `create-verification` would close. Add a repository-owned runtime adapter only after repeated setup or interaction failures show that it would remove a recurring evidence gap.
+Report the result, exact revision, decisive checks and any gaps. Finish when the requested outcome is demonstrated. Improve a repository’s verification procedure when a recurring failure justifies it and that change is in scope.

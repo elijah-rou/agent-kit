@@ -1,6 +1,6 @@
 // Verdicts for the merge ledger. A fresh verifier that did not write the change records one with
-// `agentic verify record`, a local write. The ledger is the merge gate: every merging mode runs
-// `agentic verify status` right before each merge and merges only on exit 0 for the head it merges.
+// `agentic verify record`, a local write. The ledger is one required input. Legacy merging modes run
+// `agentic verify status` for the current head. The single-agent profile combines it with CI and review in ready.
 // Nothing posts the verdict to the forge. Nothing local stops the author from recording: verifier
 // independence rests on the instructions. A verdict covers one head SHA, and status recomputes the
 // patch ID (whitespace included) and refuses a verdict whose patch changed. A pull request that touches

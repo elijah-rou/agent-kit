@@ -904,9 +904,12 @@ function driveSkillCatalog(run: RunInfo, rec: Recorder): void {
 	const lines = (path: string) => readFileSync(join(root, path), "utf8").split("\n").map((line) => line.trim()).filter(Boolean);
 	for (const entry of lines("claude/skills.txt")) add("claude", entry);
 	const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as { pi?: { skills?: string[] } };
+	rec.check(JSON.stringify(pkg.pi?.skills) === JSON.stringify(["./skills/verification"]), "Pi exports only verification");
+	rec.check(readFileSync(join(root, "codex/AGENTS.md"), "utf8") === readFileSync(join(root, "pi/AGENTS.md"), "utf8"), "Codex and Pi share one policy");
+	add("codex", "skills/verification");
 	for (const directory of pkg.pi?.skills ?? []) {
 		if (existsSync(join(root, directory, "SKILL.md"))) {
-			add("pi", join(directory, "."));
+			add("pi", join(directory));
 			continue;
 		}
 		for (const name of readdirSync(join(root, directory)).sort()) if (existsSync(join(root, directory, name, "SKILL.md"))) add("pi", join(directory, name).replace(/^\.\//, ""));

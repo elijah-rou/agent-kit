@@ -1,12 +1,13 @@
 #!/usr/bin/env bun
 import { spawnSync } from "node:child_process";
+import { blockers, readinessQuery } from "./ready.ts";
 import { openStore } from "../../vendor/orch/store.ts";
 import { changedPaths, countersignEvidence, evidenceCell, gate, githubSlug, isVerdict, orchStore, patchIdOf, POLICY_PATHS, policyFiles, policyRefusal, readLedger, VERDICTS } from "./verify.ts";
 
-const USAGE = `Usage: verify <record | status> <pr> [options]
+const USAGE = `Usage: verify <record | status | ready> <pr> [options]
 
-Record and check verdicts in the merge ledger, kept in git's common directory. The ledger is the
-merge gate: every merging mode runs status right before each merge, and merges only on exit 0.
+Record and check verdicts in the merge ledger, kept in git's common directory. A ledger pass alone
+does not establish CI, independent review or permission to land.
 
   record <pr> --verdict <verdict> --evidence <path or https URL> [--patch <patch ID>] [--repo owner/repo]
       Run only as a fresh verifier that did not write the change, after running the repository's
@@ -24,6 +25,10 @@ merge gate: every merging mode runs status right before each merge, and merges o
       patch ID shown to the user with the head they approved. A changed patch needs new words from
       the user. Its evidence cites the user's message; record appends the blocked verdict's
       verifier ID and evidence to it, since the countersign replaces that row.
+  ready <pr> --head <full SHA>
+      Read-only preflight for the origin repository. Requires a passing local verdict,
+      green CI, clean merge state, resolved threads and independent GitHub approval
+      of this exact revision. Never publishes, merges or grants permission.
   status <pr> [--repo owner/repo]
       Shows whether the verdict for the current head passes and still covers its patch. A new
       push, rebase, or changed patch voids it. For a pull request whose diff touches a policy path,
@@ -53,18 +58,23 @@ async function main(args: string[]): Promise<number> {
 	const [command, prArg] = args;
 	if (args.includes("--help")) return console.log(USAGE), 0;
 	const pr = Number(prArg);
-	if (!["record", "status"].includes(command) || !Number.isInteger(pr) || pr <= 0) return console.error(USAGE), 2;
+	if (!["record", "status", "ready"].includes(command) || !Number.isSafeInteger(pr) || pr <= 0) return console.error(USAGE), 2;
 
 	const commonDir = git(["rev-parse", "--path-format=absolute", "--git-common-dir"]);
 	if (!commonDir) throw new Error("run inside the repository's checkout; the ledger lives in its git directory");
 	const origin = git(["remote", "get-url", "origin"]);
 	const slug = option(args, "--repo") ?? (origin ? githubSlug(origin) : undefined);
 	if (!slug || !/^[\w.-]+\/[\w.-]+$/.test(slug)) throw new Error("cannot tell the GitHub repository; pass --repo owner/repo");
+	const expected = option(args, "--head");
+	if (command === "ready" && (!expected || !/^[0-9a-f]{40}$/.test(expected) || !origin || githubSlug(origin) !== slug)) {
+		return console.error("ready requires --head <full SHA> and the current repository origin"), 2;
+	}
 	const store = orchStore(commonDir);
 
 	const readHead = () => JSON.parse(run("gh", ["pr", "view", String(pr), "-R", slug, "--json", "headRefOid,headRefName,state"])) as { headRefOid: string; headRefName: string; state: string };
 
 	const head = readHead();
+	if (!/^[0-9a-f]{40}$/.test(head.headRefOid)) throw new Error("missing or invalid pull request revision");
 	// gh resolves a PR number separately for each request. A rebase can preserve the patch ID.
 	const diff = (): string => {
 		const text = run("gh", ["pr", "diff", String(pr), "-R", slug]);
@@ -75,7 +85,8 @@ async function main(args: string[]): Promise<number> {
 		return text;
 	};
 
-	if (command === "status") {
+	if (command === "status" || command === "ready") {
+		if (command === "ready" && head.headRefOid !== expected) throw new Error("head changed before preflight");
 		const result = gate(readLedger(store), pr, head.headRefOid, () => {
 			// The patch and the policy files come from one fetch of the diff, as in record.
 			const text = diff();
@@ -83,6 +94,17 @@ async function main(args: string[]): Promise<number> {
 		});
 		const state = result.patchChanged ? "void, patch changed" : result.policyRefused ? "fail, the pull request changes the verification policy, so only countersigned passes" : result.state;
 		console.log(`${slug}#${pr} (${head.state}, ${head.headRefName} at ${head.headRefOid.slice(0, 12)}): ledger ${state}${result.verdict ? ` (${result.verdict} on ${result.sha?.slice(0, 12)})` : ""}`);
+		if (command === "ready" && expected) {
+			const [owner, repo] = slug.split("/");
+			const response = JSON.parse(run("gh", ["api", "graphql", "-f", "query=" + readinessQuery,
+				"-f", "owner=" + owner, "-f", "repo=" + repo, "-F", "number=" + pr]));
+			const snapshot = response.data?.repository?.pullRequest;
+			if (!snapshot || response.errors?.length) throw new Error("incomplete GitHub preflight");
+			const failed = blockers(expected, result, snapshot);
+			if (failed.length) return console.error("Blocked: " + failed.join(", ")), 1;
+			console.log("Checks passed for " + expected + ". No action taken. Confirm scope and use a conditional merge.");
+			return 0;
+		}
 		return result.state === "pass" ? 0 : 1;
 	}
 

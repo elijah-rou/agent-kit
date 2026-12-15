@@ -31,13 +31,13 @@ test("marked children cannot publish or integrate with Git", () => {
   }
 });
 
-test("an autopilot-full owner child may publish its own pull request; other roles may not", () => {
+test("a legacy owner marker cannot elevate a Pi child", () => {
   const saved = { child: process.env.PI_SUBAGENT_CHILD, agent: process.env.PI_SUBAGENT_CHILD_AGENT };
   process.env.PI_SUBAGENT_CHILD = "1";
   try {
     process.env.PI_SUBAGENT_CHILD_AGENT = "autopilot-owner";
     const owner = interceptor();
-    for (const command of ["git push --force-with-lease origin agent/x", "git rebase origin/main", "git pull --ff-only"]) assert.equal(owner(command), undefined, command);
+    for (const command of ["git push --force-with-lease origin agent/x", "git rebase origin/main", "git pull --ff-only"]) assert.equal(owner(command)?.block, true, command);
     assert.equal(owner("git commit --no-verify -m x")?.block, true);
     process.env.PI_SUBAGENT_CHILD_AGENT = "deep";
     assert.equal(interceptor()("git push origin agent/x")?.block, true);
@@ -131,7 +131,7 @@ test("authority follows user scope and requires independent evidence", () => {
   assert.match(agents, /Require authorization for publication, merging/);
   assert.match(agents, /Before pushing, validate the exact commit locally/);
   assert.match(agents, /passing CI, independent review, repository verification/);
-  assert.match(agents, /installed agentic verify status for that head/);
+  assert.match(agents, /installed agentic verify ready check for that head/);
   assert.doesNotMatch(agents, /standing request|autopilot-full|Jev/);
   assert.match(gitWorkflow, /Merging, pushing to the default branch, force-pushing or deleting shared branches, and any push to a repository the user does not own require explicit authorization/);
   assert.match(gitWorkflow, /Name every branch you intend to push `agent\/<topic>`/);

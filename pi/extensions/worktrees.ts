@@ -375,7 +375,7 @@ async function createWorktree(pi: ExtensionAPI, params: WorktreeParams, signal: 
 					`path: ${worktreePath}`,
 					`branch: ${branch}`,
 					`session: ${record.sessionId ?? "none"}`,
-					"Use absolute paths under this worktree, `git -C <path> ...`, or pass the path as subagent cwd. Do not edit the primary checkout for this task.",
+					"Use absolute paths under this worktree, `git -C <path> ...`. Do not edit the primary checkout for this task.",
 				].join("\n"),
 			}],
 			details: { record, registryPath: registryPath(), worktreeHome: WORKTREE_HOME },
@@ -695,7 +695,7 @@ export default function worktreesExtension(pi: ExtensionAPI) {
 		promptSnippet: "Create/list/info/remove/prune managed git worktrees under ~/piw-worktrees",
 		promptGuidelines: [
 			"Use worktree when the user asks for isolated worktree work, persistent workstreams, or worktree management.",
-			"After worktree create, tools still run from the original cwd; use absolute paths under the returned worktree, `git -C <worktree> ...`, or pass the worktree path as subagent cwd.",
+			"After worktree create, tools still run from the original cwd; use absolute paths under the returned worktree, `git -C <worktree> ...`.",
 			"Do not edit the primary checkout after creating a worktree for the task unless the user explicitly says to work in-place.",
 		],
 		parameters: worktreeParameters,

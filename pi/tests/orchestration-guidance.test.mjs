@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
 import test from "node:test";
 
 const piRoot = new URL("../", import.meta.url);
@@ -10,58 +10,6 @@ async function readPiFile(relativePath) {
 	return contents;
 }
 
-test("singleton guidance stays direct and reserves workflowScript for workflows", async () => {
-	const streams = await readPiFile("WORKTREE_STREAMS.md");
-	for (const [name, guidance] of [["WORKTREE_STREAMS.md", streams]]) {
-		assert.match(guidance, /(direct[^\n]*singleton|singleton[^\n]*direct)/i, `${name} must prescribe direct singleton execution`);
-		assert.match(guidance, /\{[^\n]*agent[^\n]*task[^\n]*delegationReason/i, `${name} must show the direct execution shape`);
-		assert.match(guidance, /(workflowScript[^\n]*(only|reserve)|(only|reserve)[^\n]*workflowScript)/i, `${name} must reserve workflowScript for workflow control`);
-		assert.doesNotMatch(guidance, /workflowScript[^\n]*(every launch|one-child)/i, `${name} must not prescribe singleton workflows`);
-	}
-});
-
-test("/tasks advertises direct-first bounded orchestration", async () => {
-	const { default: registerWorkflows } = await import("../extensions/workflows.ts");
-	let tasksCommand;
-	registerWorkflows({
-		registerCommand(name, command) {
-			if (name === "tasks") tasksCommand = command;
-		},
-	});
-	assert.ok(tasksCommand, "/tasks command must be registered");
-	assert.equal(typeof tasksCommand.handler, "function", "/tasks command must have a handler");
-
-	let tasksGuidance;
-	await tasksCommand.handler("", {
-		ui: {
-			pasteToEditor(text) {
-				tasksGuidance = text;
-			},
-		},
-	});
-	assert.equal(typeof tasksGuidance, "string", "/tasks must paste guidance into the editor");
-	assert.match(tasksGuidance, /direct default[^\n]*delegationReason[^\n]*one justified child/i);
-	assert.match(tasksGuidance, /workflowScript only for workflow-only control/i);
-	assert.match(tasksGuidance, /outputSchema[^\n]*structuredOutput/i);
-	assert.match(tasksGuidance, /parent chooses strategy[^\n]*topology/i);
-	assert.match(tasksGuidance, /one writer[^\n]*isolated worktrees/i);
-	assert.match(tasksGuidance, /wait only at a real dependency barrier/i);
-	assert.match(tasksGuidance, /status is diagnostic[^\n]*never routine polling/i);
-	assert.match(tasksGuidance, /dependent work branches after observing output/i);
-	assert.match(tasksGuidance, /omit transcripts[^\n]*broad context bundles/i);
-	assert.match(tasksGuidance, /attested\/checked\/verified[^\n]*review is separate/i);
-	assert.match(tasksGuidance, /review:\s*\{\s*required:\s*false\s*\}/i);
-	assert.match(tasksGuidance, /async workflows have no default timeout/i);
-
-	for (const relativePath of ["WORKTREE_STREAMS.md"]) {
-		const guidance = await readPiFile(relativePath);
-		assert.doesNotMatch(guidance, /(?<!subagent_)\bwait\s*\(/, `${relativePath} must use the registered subagent_wait tool name`);
-		assert.doesNotMatch(guidance, /`reviewed`|\breviewed acceptance/, `${relativePath} must not present reviewed as an acceptance level`);
-		assert.match(guidance, /\battested\b[^\n]*\bchecked\b[^\n]*\bverified\b/, `${relativePath} must list current evidence levels`);
-		assert.match(guidance, /review:\s*\{\s*required:\s*false\s*\}/, `${relativePath} must describe the separate optional review gate`);
-	}
-});
-
 test("Pi exports verification without a specialist or routing layer", async () => {
     const { pi } = JSON.parse(await readPiFile("../package.json"));
     assert.deepEqual(pi.skills, ["./skills/verification"]);
@@ -70,4 +18,24 @@ test("Pi exports verification without a specialist or routing layer", async () =
     assert.doesNotMatch(pi.extensions.join(" "), /role-guidance|task-class|workflows|task-commands|\*/);
     for (const name of ["git-interceptor", "project-validate", "verification-receipt"])
         assert.ok(pi.extensions.includes("./pi/extensions/" + name + ".ts"));
+});
+
+test("both profiles stay single-agent and retain scope, verification and stop boundaries", async () => {
+    const policy = await readPiFile("AGENTS.md");
+    assert.equal(policy, await readPiFile("../codex/AGENTS.md"));
+    for (const dir of ["agents", "../codex/agents"]) {
+        await assert.rejects(stat(new URL(dir, piRoot)), {code: "ENOENT"});
+    }
+    for (const phrase of ["single agent", "Never require a workflow name", "Work locally by default",
+        "On stop", "Never weaken a test", "verify ready", "Bind the merge", "countersignature"]) {
+        assert.ok(policy.includes(phrase), phrase);
+    }
+    assert.doesNotMatch(policy, /autopilot-owner|Jev|babysit-and-ship|spawn subagents/i);
+});
+
+test("only the two agreed Astra effort settings ship", async () => {
+    for (const [file, effort] of [["config", "high"], ["persistent.config", "persistent"]]) {
+        const text = await readPiFile("../codex/" + file + ".toml");
+        assert.equal(text.trim(), 'model = "gpt-6.3-astra"\nmodel_reasoning_effort = "' + effort + '"');
+    }
 });

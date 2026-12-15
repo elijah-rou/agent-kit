@@ -14,9 +14,9 @@ test("research stops on supported facts or explicit gaps", () => {
   assert.match(research, /Stop when every required fact has primary support or an explicit unresolved gap/i);
 });
 
-test("verification keeps parent authority and problem-first ordering", () => {
-  assert.match(verification, /root parent independently runs and inspects/i);
-  assert.match(verification, /checked child evidence[^\n]*not runtime proof/i);
+test("verification keeps direct acceptance and problem-first ordering", () => {
+  assert.match(verification, /Run and inspect the authoritative check yourself/i);
+  assert.match(verification, /Never approve your own work/i);
   assert.match(verification, /inventory existing coverage before production edits/i);
   assert.match(verification, /observe RED[^\n]*GREEN/i);
   assert.match(verification, /Implementation-first work is a regression check/i);

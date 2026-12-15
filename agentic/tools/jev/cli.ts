@@ -23,8 +23,8 @@ TYPESAFE_API_KEY or, on macOS, the keychain item "typesafe-jev".
                              public, or a PR with credential-shaped text, which is never sent;
                              the report notes it, and nothing else changes
       Exit 1 is an error (for example gh failing), and 2 a usage error.
-  task-class --claude-hook | --codex-hook
-      Routes the prompt in the runtime UserPromptSubmit event on stdin (policy task-route, see
+  task-class --claude-hook
+      Routes the prompt in Claude Code's UserPromptSubmit event on stdin (policy task-route, see
       route.ts), appends one record to $XDG_STATE_HOME/agentic/task-route/, and answers with
       additionalContext when a note applies. It never blocks the prompt.
   task-class <task text>
@@ -55,12 +55,12 @@ export function hookAnswer(note: string | undefined): string | undefined {
 	return note === undefined ? undefined : JSON.stringify({ hookSpecificOutput: { hookEventName: "UserPromptSubmit", additionalContext: note } });
 }
 
-/** the runtime UserPromptSubmit hook: the event carries the prompt, cwd, and session_id fields. */
-export async function promptHook(eventText: string, deps: RouteDeps, runtime: "codex" | "claude" = "claude"): Promise<{ answer?: string; record: RouteRecord }> {
+/** Claude Code's UserPromptSubmit hook: the event carries the prompt, cwd, and session_id fields. */
+export async function promptHook(eventText: string, deps: RouteDeps): Promise<{ answer?: string; record: RouteRecord }> {
 	const event: unknown = JSON.parse(eventText);
 	const field = (name: string) => (typeof event === "object" && event !== null && typeof (event as Record<string, unknown>)[name] === "string" ? ((event as Record<string, unknown>)[name] as string) : undefined);
 	const prompt = field("prompt") ?? "";
-	const input = { prompt, cwd: field("cwd") ?? process.cwd(), runtime, sessionId: field("session_id") ?? "unknown", origin: promptOrigin(prompt), queued: false };
+	const input = { prompt, cwd: field("cwd") ?? process.cwd(), runtime: "claude" as const, sessionId: field("session_id") ?? "unknown", origin: promptOrigin(prompt), queued: false };
 	const { note, record } = await routeTask(input, deps);
 	const answer = hookAnswer(note);
 	return answer === undefined ? { record } : { answer, record };
@@ -100,9 +100,9 @@ export async function main(args: string[], deps: RouteDeps = routeDeps(process.e
 	if (command === "--help" || command === "-h") return console.log(USAGE), 0;
 
 	if (command === "task-class") {
-		if (rest[0] === "--claude-hook" || rest[0] === "--codex-hook") {
+		if (rest[0] === "--claude-hook") {
 			try {
-				const { answer, record } = await promptHook(await Bun.stdin.text(), deps, rest[0] === "--codex-hook" ? "codex" : "claude");
+				const { answer, record } = await promptHook(await Bun.stdin.text(), deps);
 				if (answer) console.log(answer);
 				appendRecord(record, process.env);
 			} catch {

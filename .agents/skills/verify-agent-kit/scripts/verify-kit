@@ -77,7 +77,7 @@ def drive(source, root, scratch):
     print("PASS allowed, denied and malformed Bash events")
 
     manifest = json.loads((root / "package.json").read_text())
-    names = ["code-design", "create-verification", "maintain-verification", "verification"]
+    names = ["code-design", "create-verification", "diagnosis", "maintain-verification", "verification"]
     exports = ["./skills/" + name for name in names]
     require(sorted(manifest["pi"]["skills"]) == exports, "Unexpected exports")
     guidance = root / "instructions/AGENTS.md"

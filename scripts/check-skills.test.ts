@@ -14,7 +14,7 @@ function checkout() {
 	for (const file of ["AGENTS.md", "README.md", "package.json", "skills", ".agents", "codex", "pi", "opencode", "instructions", "agentic", "scripts"]) {
 		cpSync(resolve(import.meta.dir, "..", file), join(root, file), { recursive: true, verbatimSymlinks: true });
 	}
-	expect(check(root)).toHaveLength(5);
+	check(root);
 	return root;
 }
 
@@ -78,7 +78,14 @@ test("every shared skill stays implicitly available and its guidance reachable",
 	writeFileSync(join(skill, "agents/openai.yaml"), "policy:\n  allow_implicit_invocation: false\n");
 	expect(() => check(root)).toThrow("invocation policy");
 	writeFileSync(join(skill, "agents/openai.yaml"), "interface:\n  display_name: Code design\n");
-	expect(check(root)).toHaveLength(5);
+	expect(check(root)).toHaveLength(original.length + 1);
+});
+
+test("operational diagnosis is shared and its troubleshooting guides must resolve", () => {
+	const root = checkout();
+	expect(check(root)).toContain("skills/diagnosis/SKILL.md");
+	rmSync(join(root, "skills/diagnosis/references/network.md"));
+	expect(() => check(root)).toThrow("Broken reference in skills/diagnosis/SKILL.md");
 });
 
 test("each client uses the same relative link to a regular instruction file", () => {

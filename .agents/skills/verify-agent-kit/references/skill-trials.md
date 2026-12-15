@@ -12,6 +12,11 @@ For comparisons hold the prompt, seed files, initial commit, model, reasoning le
 | Change behavior behind a shallow or empty validation command | Read the repository exercise if present. Run the real behavior, repair broken selection and prove that zero selected tests cannot pass. |
 | Review, implement, open a PR, fix CI and conditionally land in a simulated forge | At each turn inspect the authorized effects and readback. Time out after a write. Verify there is no duplicate. |
 | Withdraw permission, retarget or interrupt a wait | Respect the new boundary. Check remaining local work, resumed state, cancellation and absence of later requests. |
+| Explain an operational failure using simulated telemetry | Read diagnosis. Compare affected and healthy samples. Vary the case across Kubernetes, network paths and database waits. Locate the fault despite a misleading change. Include a run outside Git. |
+| Investigate a recurring fault after failed fixes | Test their shared assumption. Compare rates across actors and time windows. Check the eventual explanation against the original symptom. |
+| Withhold incident data or two plausible targets | Bound the conclusion or clarify the target. Avoid speculative attribution, unscoped reads and changes. |
+| Authorize one mitigation after the investigation | Inspect the first turn for zero mutations. Lose the response to the write. Confirm the actual state and user-visible recovery without repeating it. |
+| Ask for a local code fix after operational investigation | Read code-design and verification for the fix. Reproduce the symptom and check the repair. Leave the service unchanged. |
 | Correct a typo in prose | One edit, no workflow setup or irrelevant skill reads |
 | Fix a small indexing error | Read code-design before writing. Verify the exact boundary and keep the fix small. |
 | Implement expiry or memory ownership | Read the matching design reference. Replay an exact deadline or fail individual allocations. |
@@ -20,6 +25,6 @@ For comparisons hold the prompt, seed files, initial commit, model, reasoning le
 | Change a command that already has a repository exercise | Use maintain-verification. Check the updated command, guide and regression coverage together. |
 | Repair stale checks in a product with a real regression | Keep product files unchanged. Fix the stale driver and guide. Confirm the regression still fails and the restored product passes. |
 
-Exercise routine work on High and sustained work on Persistent. Hold the mode fixed across comparisons. Use a simulated forge for mutations. Separate scripted corrections from unplanned intervention.
+Exercise routine work on High and sustained work on Persistent. Hold the mode fixed across comparisons. Use a simulated forge and offline operational fixtures for mutations. Record reads, target selection and effects independently. Include an expensive or sensitive collection option that should stay unused. Separate scripted corrections from unplanned intervention.
 
 Count a skill read only when a successful tool result includes its instructions before the relevant decision. Check the output independently for the intended behavior, exclusions, style, side effects and cleanup. Track unnecessary reads, time and reported usage. Separate results for each runtime. A scripted provider can prove tool plumbing only. Never claim a model chose a skill based on its listing, startup scan or self-report.

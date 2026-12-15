@@ -1,7 +1,7 @@
 {
   "name": "agent-kit",
   "private": true,
-  "description": "Shared engineering principles, verification and tools for Codex, Pi and OpenCode.",
+  "description": "Shared engineering principles, diagnosis, verification and tools for Codex, Pi and OpenCode.",
   "license": "MIT",
   "type": "module",
   "pi": {
@@ -22,6 +22,7 @@
     "skills": [
       "./skills/code-design",
       "./skills/create-verification",
+      "./skills/diagnosis",
       "./skills/maintain-verification",
       "./skills/verification"
     ],

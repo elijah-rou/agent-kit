@@ -1,6 +1,6 @@
 ---
 name: verification
-description: Verify a behavior change, debug a failure, check a removal or UI interaction, assess evidence or follow a pull request through CI and review.
+description: Verify code and product changes, reproduce local bugs or test failures, check removals and UI interactions or follow a pull request through CI and review.
 ---
 
 # Verification

@@ -53,19 +53,21 @@ test("/tasks advertises direct-first bounded orchestration", async () => {
 	assert.match(tasksGuidance, /review:\s*\{\s*required:\s*false\s*\}/i);
 	assert.match(tasksGuidance, /async workflows have no default timeout/i);
 
-	for (const relativePath of ["AGENTS.md", "WORKTREE_STREAMS.md"]) {
+	for (const relativePath of ["WORKTREE_STREAMS.md"]) {
 		const guidance = await readPiFile(relativePath);
 		assert.doesNotMatch(guidance, /(?<!subagent_)\bwait\s*\(/, `${relativePath} must use the registered subagent_wait tool name`);
 		assert.doesNotMatch(guidance, /`reviewed`|\breviewed acceptance/, `${relativePath} must not present reviewed as an acceptance level`);
 		assert.match(guidance, /\battested\b[^\n]*\bchecked\b[^\n]*\bverified\b/, `${relativePath} must list current evidence levels`);
 		assert.match(guidance, /review:\s*\{\s*required:\s*false\s*\}/, `${relativePath} must describe the separate optional review gate`);
-		if (relativePath === "AGENTS.md") {
-			assert.match(guidance, /Choose child models and thinking levels through explicit role profiles or per-run overrides\.[^\n]*never change the parent profile, agent role, topology, tools, permissions, context, worktree, or acceptance policy\./);
-			assert.match(guidance, /no child reviewer[^\n]*one fresh reviewer[^\n]*two fresh reviewers/i);
-			for (const reason of ["user_async", "independent_parallel_lane", "manager_continuity", "unresolved_ownership", "semantic_review", "elevated_risk_review"]) assert.match(guidance, new RegExp(`\\b${reason}\\b`));
-			assert.match(guidance, /standing request: spawn subagents without asking/i);
-			assert.match(guidance, /focused re-review[^\n]*unresolved semantic findings[^\n]*fix blast radius/i);
-			assert.match(guidance, /Do not repeat broad review waves[^\n]*machine-decided corrections/i);
-		}
 	}
+});
+
+test("Pi exports verification without a specialist or routing layer", async () => {
+    const { pi } = JSON.parse(await readPiFile("../package.json"));
+    assert.deepEqual(pi.skills, ["./skills/verification"]);
+    assert.equal(pi.subagents, undefined);
+    assert.equal(pi.prompts, undefined);
+    assert.doesNotMatch(pi.extensions.join(" "), /role-guidance|task-class|workflows|task-commands|\*/);
+    for (const name of ["git-interceptor", "project-validate", "verification-receipt"])
+        assert.ok(pi.extensions.includes("./pi/extensions/" + name + ".ts"));
 });

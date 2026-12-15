@@ -1,11 +1,11 @@
 # agent-kit
 
-The instructions, skills, subagent roles, hooks, and the `agentic` CLI that Claude Code and Pi load for every
+The instructions, skills, subagent roles, hooks, and the `agentic` CLI available to Codex, Claude Code and Pi for every
 repository the user works in. A change here changes agent behavior everywhere once an install moves to it, so
 treat instruction text as code: it gets the same validation, verification, and review.
 
 This file guides work on the repository itself. The shipped instructions are `claude/CLAUDE.md` and
-`pi/AGENTS.md`; Claude Code also loads `claude/CLAUDE.md` when it reads files under `claude/`, as text being
+`codex/AGENTS.md` plus its generated copy in `pi/AGENTS.md`; Claude Code also loads `claude/CLAUDE.md` when it reads files under `claude/`, as text being
 edited, not as guidance for this repository.
 
 ## Standalone
@@ -21,14 +21,12 @@ its own repository.
 
 ## Edit map
 
-- `claude/CLAUDE.md` and `pi/AGENTS.md`: the global working rules, one copy per runtime. Most rules appear in
-  both, word for word or nearly; they differ in delegation mechanics (Claude roles versus Pi subagents), Pi's
-  copy keeps its own communication style, and each holds a few rules the other lacks. When you change a rule that both
-  copies hold, change both. `scripts/check-skills.ts` requires `claude/CLAUDE.md` to stay runtime-neutral, to
+- Edit `codex/AGENTS.md` and run `python3 scripts/sync-codex.py` to refresh Pi.
+  Claude retains a separate policy. `scripts/check-skills.ts` requires `claude/CLAUDE.md` to stay runtime-neutral, to
   name only skills exported to Claude, and to have a role line that matches `claude/agents/`.
-- `claude/agents/*.md`: the subagent roles, the only files that bind a model to a role. `scripts/check-skills.ts`
+- `claude/agents/*.md`: the subagent roles, the Claude files that bind a model to a role. `scripts/check-skills.ts`
   refuses a Claude or GPT model ID in the Markdown of `claude/CLAUDE.md`, `skills/`, and `claude/skills/`.
-- `skills/`: the shared library. Pi loads all of it; Claude loads the entries in `claude/skills.txt`, which must
+- `skills/`: the shared library. Pi loads verification only. Claude loads the entries in `claude/skills.txt`, which must
   stay runtime-neutral, and Claude-specific adaptations live in `claude/skills/`. A new skill gets a line in
   `claude/skills.txt` when Claude should have it and a line in `skills/README.md` saying where it came from.
   How one skill may refer to another is set in `skills/README.md` (Skill boundaries).
@@ -84,8 +82,7 @@ exact patch.
 
 - `standalone`: a tracked file that names, depends on, or describes something that installs, configures, or
   consumes agent-kit, other than the agent runtimes and T3 Code, is a finding.
-- `runtime-copies`: a rule that `claude/CLAUDE.md` and `pi/AGENTS.md` both hold, changed in only one of them, is
-  a finding unless the change is runtime mechanics.
+- `runtime-copies`: Codex and Pi must share identical global principles.
 - `stale-description`: a change to behavior that `README.md`, an ADR, `docs/guide/`, or a verify feature file
   describes updates that description in the same pull request; a description the change makes false is a
   finding.

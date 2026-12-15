@@ -905,6 +905,10 @@ function driveSkillCatalog(run: RunInfo, rec: Recorder): void {
 	for (const entry of lines("claude/skills.txt")) add("claude", entry);
 	const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as { pi?: { skills?: string[] } };
 	for (const directory of pkg.pi?.skills ?? []) {
+		if (existsSync(join(root, directory, "SKILL.md"))) {
+			add("pi", join(directory, "."));
+			continue;
+		}
 		for (const name of readdirSync(join(root, directory)).sort()) if (existsSync(join(root, directory, name, "SKILL.md"))) add("pi", join(directory, name).replace(/^\.\//, ""));
 	}
 	for (const name of readdirSync(join(root, ".agents/skills")).sort()) {

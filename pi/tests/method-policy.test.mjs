@@ -28,6 +28,6 @@ test("deterministic boundary policy explicitly covers undefined", () => {
   assert.match(verification, /Each retained row needs executable evidence/i);
   assert.match(verification, /Adequately covered refactors add no tests/i);
   assert.match(verification, /Do not change expectations solely to agree with an implementation/i);
-  assert.match(agents, /Do not weaken assertions or change expected values merely to match an implementation/i);
-  assert.match(agents, /`verification` when choosing tests and evidence/);
+  assert.match(agents, /Never weaken a test to make it pass/i);
+  assert.match(agents, /Use the verification skill/);
 });

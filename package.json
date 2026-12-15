@@ -5,11 +5,36 @@
   "license": "MIT",
   "type": "module",
   "pi": {
-    "subagents": { "agents": ["./pi/agents"] },
-    "extensions": ["./pi/extensions/*.ts"],
-    "skills": ["./skills"],
-    "prompts": ["./pi/prompts/*.md"],
-    "themes": ["./pi/themes/*.json"]
+    "extensions": [
+      "./pi/extensions/changes.ts",
+      "./pi/extensions/copy.ts",
+      "./pi/extensions/diff.ts",
+      "./pi/extensions/gh-pr-feedback.ts",
+      "./pi/extensions/git-interceptor.ts",
+      "./pi/extensions/headroom.ts",
+      "./pi/extensions/inco.ts",
+      "./pi/extensions/lithosai.ts",
+      "./pi/extensions/lsp-diagnostics.ts",
+      "./pi/extensions/lsp-navigation.ts",
+      "./pi/extensions/notify.ts",
+      "./pi/extensions/pdf-tools.ts",
+      "./pi/extensions/pi-cloak.ts",
+      "./pi/extensions/project-validate.ts",
+      "./pi/extensions/question.ts",
+      "./pi/extensions/questionnaire.ts",
+      "./pi/extensions/semantic-search.ts",
+      "./pi/extensions/startup-header.ts",
+      "./pi/extensions/tps.ts",
+      "./pi/extensions/usage.ts",
+      "./pi/extensions/verification-receipt.ts",
+      "./pi/extensions/worktrees.ts"
+    ],
+    "skills": [
+      "./skills/verification"
+    ],
+    "themes": [
+      "./pi/themes/*.json"
+    ]
   },
   "bin": {
     "agentic": "./agentic/bin/agentic"

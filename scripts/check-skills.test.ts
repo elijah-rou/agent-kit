@@ -82,7 +82,14 @@ test("every shared skill stays implicitly available and its guidance reachable",
 });
 
 test.each([
+	["diagnosis", "cloud"],
+	["diagnosis", "containers"],
+	["diagnosis", "database"],
+	["diagnosis", "intermittent"],
+	["diagnosis", "kubernetes"],
+	["diagnosis", "linux"],
 	["diagnosis", "network"],
+	["diagnosis", "object-storage"],
 	["product-design", "feature-shaping"],
 	["product-design", "interaction-design"],
 ])("%s is shared and links to its %s guide", (skill, reference) => {

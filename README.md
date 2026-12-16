@@ -23,7 +23,7 @@ The clients choose from six shared skills based on the task. You can ask for the
 | --- | --- |
 | [product-design](skills/product-design/SKILL.md) | Deciding whether to build something, shaping the smallest useful change or working out how an interaction should look and feel. Discussion alone creates no files or review steps. |
 | [code-design](skills/code-design/SKILL.md) | Writing or restructuring code and reviewing code design. Covers invariants, direct control flow, data layout, deterministic execution, ownership and simplification. |
-| [diagnosis](skills/diagnosis/SKILL.md) | Investigating a running system or past incident, including Kubernetes, networks and database performance. Works without a repository. |
+| [diagnosis](skills/diagnosis/SKILL.md) | Investigating a live fault or past incident across Linux and bare metal, containers, Kubernetes, AWS and GCP, networks, S3-compatible storage and databases. Works without a repository. |
 | [verification](skills/verification/SKILL.md) | Reproducing a local defect, checking code and product behavior, testing removal, recovering from interruption or following a PR through review. |
 | [create-verification](skills/create-verification/SKILL.md) | Creating a repeatable exercise for an important path that existing checks cannot cover. |
 | [maintain-verification](skills/maintain-verification/SKILL.md) | Keeping existing checks and guides current as features change, and distinguishing stale tests from a product defect. |

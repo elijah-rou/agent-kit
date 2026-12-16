@@ -19,11 +19,15 @@ Compare a failing case with a healthy peer or earlier window under comparable lo
 
 For each plausible explanation, predict what would differ if it were true. Take the cheapest observation that distinguishes the alternatives. Revise the explanation when evidence conflicts. Timing alone cannot establish cause. Stop collecting when the evidence answers the question.
 
-Read the reference that fits the unresolved question.
+Start with the reference closest to the failing operation. Follow evidence into another layer only if it leaves a question open.
 
-- [Kubernetes](references/kubernetes.md) for workload, placement, routing and node failures.
-- [Network](references/network.md) for connectivity, path-specific latency and upstream errors.
-- [Database](references/database.md) for query time, contention and connection pressure.
+- [AWS and GCP](references/cloud.md) for cloud identity, resource ownership, quotas and managed service failures.
+- [Linux hosts](references/linux.md) for services, resource pressure, filesystems and hardware on bare metal or VMs.
+- [Containers and runtimes](references/containers.md) for image pulls, task startup, mounts, isolation and exits.
+- [Kubernetes](references/kubernetes.md) for workload placement, rollout, readiness and Service routing.
+- [Network](references/network.md) for connectivity, latency, conntrack, NAT and upstream errors.
+- [Object storage](references/object-storage.md) for S3 and compatible stores, access, uploads, versions and replication.
+- [Databases](references/database.md) for availability, connection pressure, query time, write outcomes and stale reads.
 - [Intermittent faults](references/intermittent.md) for uneven failures, noisy measurements or repeated unsuccessful fixes.
 
 ## Finish at the requested boundary

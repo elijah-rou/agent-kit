@@ -163,6 +163,63 @@ test("empty or unavailable diffs fail closed and whitespace changes invalidate e
 	expect(f.entry()!.patch).not.toBe(patch);
 });
 
+test("status identifies the previous evidence across pushes without carrying it forward", () => {
+	const f = fixture();
+	expect(f.submit().status).toBe(0);
+	const prior = f.entry();
+	expect(f.cli("status", "7").stdout).not.toContain("Previous evidence");
+	f.git("commit", "--allow-empty", "-qm", "new head, same patch");
+	const empty = f.git("rev-parse", "HEAD");
+	writeFileSync(join(f.repo, "pin"), "v2\n");
+	const update = f.commit("update pin");
+	for (const [head, fields] of [[empty, "head"], [update, "head, patch"]]) {
+		f.view({ headRefOid: head });
+		f.graph(snapshot({ ...revision, base: f.base, head }));
+		const status = f.cli("status", "7");
+		expect(status.status).toBe(1);
+		expect(status.stdout).toContain(`Previous evidence for ${f.head} differs in ${fields}\n`);
+		expect(status.stdout).not.toContain("run.log");
+		expect(f.cli("ready", "7", "--head", head).stderr).toContain("missing passing verification");
+		expect(f.entry()).toEqual(prior);
+	}
+});
+
+test("status distinguishes a moved base and a new target even with an unchanged head and patch", () => {
+	const f = fixture();
+	expect(f.submit().status).toBe(0);
+	f.git("switch", "-qc", "release", f.base);
+	writeFileSync(join(f.repo, "other"), "release\n");
+	const base = f.commit("advance release");
+	f.view({ baseRefName: "release", baseRefOid: base });
+	const status = f.cli("status", "7");
+	expect(status.status).toBe(1);
+	expect(status.stdout).toContain(`Previous evidence for ${f.head} differs in base, target\n`);
+});
+
+test("status withholds malformed previous heads and private evidence", () => {
+	const f = fixture();
+	const stale = { ...revision, base: f.base, head: "untrusted\nhead" };
+	record(ledgerPath(join(f.repo, ".git")), stale, false, "verifier-failed", "private receipt", false);
+	const status = f.cli("status", "7");
+	expect(status.status).toBe(1);
+	expect(status.stdout).toContain("Previous evidence for (invalid head) differs in head, patch");
+	expect(status.stdout).not.toContain("untrusted");
+	expect(status.stdout).not.toContain("private receipt");
+});
+
+test("the policy preview counts paths beyond those shown", () => {
+	const f = fixture();
+	const add = (name: string) => symlinkSync("check", join(f.repo, ".agents/skills/verify-" + name));
+	for (const name of ["a", "b", "c"]) add(name);
+	const preview = "Verification policy changed .agents/skills/verify-a, .agents/skills/verify-b, .agents/skills/verify-c";
+	f.view({ headRefOid: f.commit("three checks") });
+	expect(f.cli("status", "7").stdout).toContain(preview + "\n");
+	add("d");
+	add("e");
+	f.view({ headRefOid: f.commit("two more checks") });
+	expect(f.cli("status", "7").stdout).toContain(preview + " (+2 more)\n");
+});
+
 test("moving a discovery link out of policy still requires explicit countersign", () => {
 	const f = fixture();
 	f.git("mv", ".agents/skills/verify-app", "elsewhere");

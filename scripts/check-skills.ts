@@ -1,4 +1,3 @@
-import { isDeepStrictEqual } from "node:util";
 import { existsSync, readlinkSync, lstatSync, readFileSync, readdirSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 
@@ -64,30 +63,19 @@ export function check(root: string) {
 		}
 	}
 	requireSame(readdirSync(join(root, "skills")).filter(name => !name.endsWith("-LICENSE")), shared, "Shared skills");
-	requireSame(readdirSync(join(root, "codex")), ["AGENTS.md", "config.toml", "persistent.config.toml"], "Codex resources");
+	requireSame(readdirSync(join(root, "codex")), ["AGENTS.md"], "Codex resources");
 	requireSame(readdirSync(join(root, "instructions")), ["AGENTS.md"], "Shared instructions");
 	if (!lstatSync(join(root, "instructions/AGENTS.md")).isFile()) throw new Error("Missing shared instructions");
 	const guidance = read("instructions/AGENTS.md");
 	for (const name of shared) {
 		if (!guidance.includes("`" + name + "`")) throw new Error("Missing skill guidance for " + name);
 	}
-	requireSame(readdirSync(join(root, "opencode")), ["AGENTS.md", "git-guard.ts", "opencode.json"], "OpenCode resources");
+	requireSame(readdirSync(join(root, "opencode")), ["AGENTS.md", "git-guard.ts"], "OpenCode resources");
+	requireSame(readdirSync(join(root, "pi")), ["AGENTS.md", "extensions", "lib", "tests", "themes"], "Pi resources");
 	const { pi } = JSON.parse(read("package.json"));
 	requireSame(Object.keys(pi), ["skills", "extensions", "themes"], "Pi resources");
 	requireSame(pi.skills, shared.map(name => "./skills/" + name), "Pi skills");
 	requireSame(pi.extensions, readdirSync(join(root, "pi/extensions")).filter(path => path.endsWith(".ts")).map(path => "./pi/extensions/" + path), "Pi extensions");
-	for (const effort of ["high", "persistent"]) {
-		const name = effort === "high" ? "config.toml" : "persistent.config.toml";
-		const profile = Bun.TOML.parse(read("codex/" + name));
-		requireSame(Object.keys(profile), ["model", "model_reasoning_effort"], "Model settings");
-		if (profile.model !== "gpt-6.3-astra" || profile.model_reasoning_effort !== effort) throw new Error("Unexpected profile " + name);
-	}
-	const openCode = JSON.parse(read("opencode/opencode.json"));
-	if (!isDeepStrictEqual(openCode, {
-		$schema: "https://opencode.ai/config.json",
-		model: "openai/gpt-6.3-astra",
-		providers: { openai: { models: { "gpt-6.3-astra": { settings: { reasoningEffort: "high" } } } } },
-	})) throw new Error("Unexpected OpenCode profile");
 	return found;
 }
 

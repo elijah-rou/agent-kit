@@ -121,13 +121,26 @@ test("each client uses the same relative link to a regular instruction file", ()
 	expect(() => check(root)).toThrow();
 });
 
-test("OpenCode exports only the expected model profile and guard", () => {
+test("client exports exclude workstation profiles and model settings", () => {
 	const root = checkout();
-	const file = join(root, "opencode/opencode.json");
-	const profile = JSON.parse(readFileSync(file, "utf8"));
-	profile.providers.openai.models["gpt-6.3-astra"].settings.reasoningEffort = "medium";
-	writeFileSync(file, JSON.stringify(profile));
-	expect(() => check(root)).toThrow("OpenCode profile");
+	for (const [path, kind] of [
+		["codex/config.toml", "Codex"],
+		["codex/persistent.config.toml", "Codex"],
+		["pi/settings.json", "Pi"],
+		["pi/models.json", "Pi"],
+		["opencode/opencode.json", "OpenCode"],
+		["opencode/opencode.jsonc", "OpenCode"],
+	]) {
+		const file = join(root, path);
+		writeFileSync(file, "");
+		expect(() => check(root)).toThrow(kind + " resources");
+		rmSync(file);
+	}
+	const file = join(root, "package.json");
+	const manifest = JSON.parse(readFileSync(file, "utf8"));
+	manifest.pi.defaultModel = "example";
+	writeFileSync(file, JSON.stringify(manifest));
+	expect(() => check(root)).toThrow("Pi resources");
 });
 
 test("the trusted verifier rejects a missing report, a partial run and an empty selection", () => {

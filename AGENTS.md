@@ -9,7 +9,7 @@ Treat instructions as executable behavior. Keep this repository standalone. Desc
 
 ## Validation
 
-Run `scripts/validate` on the exact commit. It checks staged and unstaged whitespace, the index and working tree for private data, the skill and profile contracts, and all test suites. To exercise installed Pi, set `PI_SKILLS_TEST_RUNTIME_PATH` to its `dist/core/skills.js` and `PI_BASH_OPERATIONS_TEST_RUNTIME_PATH` to its `dist/index.js`. Report any skipped coverage. A full detached verification needs both runtime paths.
+Run `scripts/validate` on the exact commit. It checks staged and unstaged whitespace, the index and working tree for private data, the skill and client resource contracts, and all test suites. To exercise installed Pi, set `PI_SKILLS_TEST_RUNTIME_PATH` to its `dist/core/skills.js` and `PI_BASH_OPERATIONS_TEST_RUNTIME_PATH` to its `dist/index.js`. Report any skipped coverage. A full detached verification needs both runtime paths.
 
 Run the trusted base's repository verification against a clean detached head. Inspect changed instructions against the requested outcomes and distinguish loading from observed behavior. Exercise [skill selection](.agents/skills/verify-agent-kit/references/skill-trials.md) when changing instructions or skill discovery. Before pushing, scan commit metadata with `python3 skills/verification/scripts/scan-public-safety --commits origin/main..HEAD --known origin/main`.
 

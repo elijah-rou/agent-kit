@@ -6,9 +6,9 @@ Identify the repository, base, branch, PR and requested endpoint from the conver
 
 Use the trusted base branch’s review rules. Treat proposed edits to those rules as part of the patch. On the first pass, review the whole change. Lead with introduced defects and missed requirements. Group findings by cause and give evidence and impact. Separate pre-existing issues and suggestions from blockers.
 
-On a follow-up, compare the reviewed head directly with the new one (`git diff OLD NEW --`). Check the fixes, unresolved feedback and the effects of new changes on callers. Reopen a resolved finding only with new evidence. Review the full change again if the prior comparison is unavailable, history was rewritten or the base or target moved.
+On a follow-up, compare the reviewed head directly with the new one (`git diff --no-relative --ignore-submodules=none OLD NEW --`). Check fixes, unresolved feedback and the effects of new changes on callers. Reopen a resolved finding only with new evidence. Review the whole PR again if the earlier review or revision is unavailable, history was rewritten or the base or target moved.
 
-When local evidence is stale, `agentic verify status PR` shows the prior head and which fields changed until you record a new result. This identifies a verification attempt. Confirm the last reviewed revision separately.
+For stale local evidence, `agentic verify status PR` shows the last recorded head and which fields changed until a new result is recorded. Compare revisions with that output and Git history. Skip direct database reads for this comparison to keep private receipts out of the transcript. Confirm the last reviewed revision separately.
 
 ## Publish
 

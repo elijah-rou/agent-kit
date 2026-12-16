@@ -1,12 +1,7 @@
-# Subtract before you add
+# Subtract before adding
 
-When evolving a system, remove complexity first, then build. Default to subtraction.
+For a replacement, inventory the old entry points, consumers and persisted data. Mark what remains supported. Capture the behavior that must survive and identify an observable sign that the old path is still active.
 
-Make simplification a continual investment. Leave the design slightly simpler and more capable behind the same or smaller surface than you found it.
+Remove dead branches, obsolete checks and duplicate configuration before adding another mechanism where safe. When compatibility requires overlap, migrate readers and writers in a safe order. Identify the condition for removing the bridge. Keep user-owned state recoverable.
 
-- Sequence removal before construction
-- Cut before you polish (get to the minimum before investing in quality)
-- Design for observed usage, not speculative edge cases
-- No speculative validators, parsers, or guards beyond what the spec demands
-- Simplify prompts (remove redundant instructions, excessive templates)
-- When a reference has no novel content, delete it rather than leaving a stub
+Verify the distributed result. A disabled menu item can leave a callable command, a package dependency or an installer that recreates the old behavior. Exercise both an upgrade and a clean start where applicable.

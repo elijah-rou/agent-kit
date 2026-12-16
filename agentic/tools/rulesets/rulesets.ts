@@ -1,10 +1,3 @@
-// Server-side backstop for agents: one GitHub ruleset, "agentic-backstop", on a
-// repository's default branch: it cannot be deleted or force-pushed, and its history stays linear.
-// No friction for direct pushes; apply it to every repository. Agents use the user's token (no
-// agent identity, design O4), so the ruleset has no bypass actors: anything the user could bypass,
-// an agent could too. It guarantees mechanical properties, not that a human approved a change. The
-// merge gate is local: merging modes check the verdict ledger with `agentic verify status`.
-
 export const RULESET_NAME = "agentic-backstop";
 
 export interface Rule {
@@ -34,10 +27,10 @@ export function desiredRuleset(): Ruleset {
 }
 
 /** Rule types the existing ruleset lacks or has beyond the desired one. The desired rules take no parameters. */
-export function ruleDiff(current: readonly Rule[], desired: readonly Rule[]): { add: string[]; remove: string[] } {
+export function ruleDiff(current: readonly Rule[], desired: readonly Rule[]): { add: string[]; additional: string[] } {
 	const now = new Set(current.map((rule) => rule.type));
 	const want = new Set(desired.map((rule) => rule.type));
-	return { add: [...want].filter((type) => !now.has(type)), remove: [...now].filter((type) => !want.has(type)) };
+	return { add: [...want].filter((type) => !now.has(type)), additional: [...now].filter((type) => !want.has(type)) };
 }
 
 /**

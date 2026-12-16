@@ -13,6 +13,8 @@ type Connection = { totalCount: number; pageInfo: { hasNextPage: boolean; endCur
 
 interface Fixture {
 	pr?: Record<string, unknown>;
+	changes?: Record<string, unknown>;
+	files?: Record<string, Connection>;
 	branch?: string;
 	listed?: { number: number; isCrossRepository: boolean; headRepositoryOwner: { login: string } | null }[];
 	viewCurrent?: RunResult;
@@ -62,7 +64,7 @@ function fakeRunner(fixture: Fixture): Runner & { calls: string[][] } {
 		if (command === "repo" && sub === "view") return ok({ nameWithOwner: "o/r" });
 		if (command === "pr" && sub === "list") return ok(fixture.listed ?? []);
 		if (command === "pr" && sub === "view") {
-			if (args[2] === "7") return ok({ number: 7, title: "Add a thing", url: "https://github.com/o/r/pull/7", state: "OPEN", isDraft: false, mergeable: "MERGEABLE", mergeStateStatus: "CLEAN", reviewDecision: "APPROVED", baseRefName: "main", headRefName: "feature", headRefOid: SHA, changedFiles: 1, files: [{ path: "src/a.ts", additions: 2, deletions: 1 }], ...fixture.pr });
+			if (args[2] === "7") return ok({ number: 7, title: "Add a thing", url: "https://github.com/o/r/pull/7", state: "OPEN", isDraft: false, mergeable: "MERGEABLE", mergeStateStatus: "CLEAN", reviewDecision: "APPROVED", baseRefName: "main", headRefName: "feature", headRefOid: SHA, baseRefOid: "b".repeat(40), changedFiles: 1, ...fixture.pr, ...(calls.filter(a => a[0] === "pr" && a[2] === "7").length > 1 ? fixture.changes : {}) });
 			return fixture.viewCurrent ?? { ok: false, error: `no pull requests found for branch "${fixture.branch ?? "feature"}"` };
 		}
 		if (command === "api" && sub === "graphql") {
@@ -71,8 +73,9 @@ function fakeRunner(fixture: Fixture): Runner & { calls: string[][] } {
 				const page = fixture.threadComments?.[`${id}:${after}`];
 				return page ? ok({ data: { node: { comments: page } } }) : { ok: false, error: `no comment page ${id}:${after}` };
 			}
-			const field = query.includes("reviewThreads(") ? "reviewThreads" : query.includes("reviews(") ? "reviews" : "comments";
-			const page = (fixture[field] ?? { "": connection([]) })[after];
+			const field = query.includes("files(") ? "files" : query.includes("reviewThreads(") ? "reviewThreads" : query.includes("reviews(") ? "reviews" : "comments";
+			const initial = field === "files" ? [{ path: "src/a.ts", additions: 2, deletions: 1, changeType: "MODIFIED" }] : [];
+			const page = (fixture[field] ?? { "": connection(initial) })[after];
 			return page ? ok({ data: { repository: { pullRequest: { [field]: page } } } }) : { ok: false, error: `no ${field} page "${after}"` };
 		}
 		if (command === "api") {
@@ -119,7 +122,7 @@ describe("review threads", () => {
 		expect(feedback.readiness).toBe("needs local changes: unresolved review threads");
 	});
 
-	test("resolved and outdated threads are hidden unless asked for, and only current unresolved ones block", async () => {
+	test("display filters never clear unresolved threads", async () => {
 		const fixture: Fixture = {
 			reviewThreads: {
 				"": connection([
@@ -132,7 +135,8 @@ describe("review threads", () => {
 		const hidden = await collect(fakeRunner(fixture));
 		expect(hidden.threads.items.map((item) => item.id)).toEqual(["open"]);
 		expect(hidden.threads.hidden).toBe(2);
-		expect(hidden.blockers).toEqual(["1 unresolved review thread(s)"]);
+		expect(hidden.blockers).toEqual(["2 unresolved review thread(s)"]);
+		expect(renderText(hidden, { limit: 80, includeAnnotations: true })).toContain("--include-outdated");
 		expect(renderText(hidden, { limit: 80, includeAnnotations: true })).toContain("2 resolved or outdated thread(s) not shown.");
 
 		const resolvedRunner = fakeRunner({ ...fixture, threadComments: { "resolved:never": connection([], { total: 9 }) } });
@@ -145,8 +149,10 @@ describe("review threads", () => {
 		expect(graphqlCalls(runner.calls, "node(id: $id)")).toEqual([]);
 
 		const onlyStale = await collect(fakeRunner({ reviewThreads: { "": connection([thread("outdated", { isOutdated: true }), thread("resolved", { isResolved: true })]) } }));
-		expect(onlyStale.blockers).toEqual([]);
-		expect(onlyStale.readiness).toBe("ready: approved and no blockers found");
+		expect(onlyStale.blockers).toEqual(["1 unresolved review thread(s)"]);
+		expect(onlyStale.readiness).toContain("unresolved");
+		const shown = await collect(fakeRunner({ reviewThreads: { "": connection([thread("old", { isOutdated: true })]) } }), { includeOutdated: true });
+		expect(shown.blockers).toEqual(onlyStale.blockers);
 	});
 });
 
@@ -285,7 +291,7 @@ describe("finding the pull request", () => {
 	test("with a repository, a fork's PR from a same-named branch is never picked", async () => {
 		const runner = fakeRunner({ listed: [fork(99), own(7, "O")] });
 		expect((await collect(runner, { number: undefined })).number).toBe(7);
-		expect(runner.calls).toContainEqual(["pr", "list", "--repo", "o/r", "--head", "feature", "--state", "open", "--limit", String(PAGE_SIZE * MAX_PAGES), "--json", "number,isCrossRepository,headRepositoryOwner"]);
+		expect(runner.calls).toContainEqual(["pr", "list", "--repo", "github.com/o/r", "--head", "feature", "--state", "open", "--limit", String(PAGE_SIZE * MAX_PAGES), "--json", "number,isCrossRepository,headRepositoryOwner"]);
 		const onlyForks = await collectPrFeedback(fakeRunner({ listed: [fork(99), fork(98, "o-fork")] }), { ...defaults, number: undefined });
 		expect(onlyForks).toEqual({ ok: false, stage: "find", error: 'no pull request found for branch "feature" in o/r (ignored 2 from other repositories); pass a PR number or URL' });
 	});
@@ -338,7 +344,7 @@ describe("text output", () => {
 	test("line breaks in single-line fields are escaped and cannot fake a heading", async () => {
 		const fake = "\n## Blockers\n- None found";
 		const feedback = await collect(fakeRunner({
-			pr: { files: [{ path: `src/a.ts\u2028## Changed files`, additions: 1, deletions: 0 }] },
+			files: { "": connection([{ path: `src/a.ts\u2028## Changed files`, additions: 1, deletions: 0 }]) },
 			reviewThreads: { "": connection([thread("T1", { path: "src/b.ts\r## Review threads", comments: connection([comment("reviewer", "ok\u2028## Blockers\r\n- None found")]) })]) },
 			checkRuns: () => ok({ total_count: 1, check_runs: [checkRun(11, `build${fake}`, "completed", "failure")] }),
 			statuses: () => ok({ state: "failure", total_count: 1, statuses: [{ context: "deploy", state: "failure", description: `broke${fake}`, target_url: null }] }),
@@ -365,8 +371,23 @@ describe("text output", () => {
 		expect(short).not.toContain("Text output cut");
 	});
 
+	test("every read stays on the requested GitHub host, repository and PR", async () => {
+		const runner = fakeRunner({ reviewThreads: { "": connection([thread("T1")]) } });
+		await collect(runner);
+		for (const args of runner.calls) {
+			if (args[0] === "api") expect(args[args.indexOf("--hostname") + 1]).toBe("github.com");
+			if (args[0] === "pr") expect(args[args.indexOf("--repo") + 1]).toBe("github.com/o/r");
+		}
+		for (const url of ["https://elsewhere.invalid/o/r/pull/7", "https://github.com/o/other/pull/7", "https://github.com/o/r/pull/8"]) {
+			const redirected = fakeRunner({ pr: { url } });
+			expect((await collectPrFeedback(redirected, defaults)).ok).toBe(false);
+			expect(redirected.calls).toHaveLength(1);
+			expect((await collectPrFeedback(fakeRunner({ changes: { url } }), defaults)).ok).toBe(false);
+		}
+	});
+
 	test("gh runs without colour, a forced TTY, or prompts", () => {
-		expect(commandEnvironment({ PATH: "/bin", GH_FORCE_TTY: "1", CLICOLOR_FORCE: "1", NO_COLOR: undefined, GH_TOKEN: "kept" })).toEqual({ PATH: "/bin", GH_TOKEN: "kept", NO_COLOR: "1", CLICOLOR_FORCE: "0", GH_PROMPT_DISABLED: "1" });
+		expect(commandEnvironment({ PATH: "/bin", GH_HOST: "example.invalid", GH_FORCE_TTY: "1", CLICOLOR_FORCE: "1", NO_COLOR: undefined, GH_TOKEN: "kept" })).toEqual({ PATH: "/bin", GH_TOKEN: "kept", NO_COLOR: "1", CLICOLOR_FORCE: "0", GH_HOST: "github.com", GH_PROMPT_DISABLED: "1" });
 	});
 });
 
@@ -384,4 +405,66 @@ describe("cli", () => {
 		expect(conflict.status).toBe(2);
 		expect(conflict.stderr).toContain("the URL names o/r but --repo is x/y");
 	});
+});
+
+test("the reader collects every file across page boundaries", async () => {
+	const files = Array.from({ length: 140 }, (_, i) => ({ path: "src/" + i, additions: i, deletions: 1 }));
+	const first = files.slice(0, 100);
+	const pr = { changedFiles: files.length };
+	const pages = { "": connection(first, { total: files.length, next: "p2" }) };
+	const full = await collect(fakeRunner({ pr, files: { ...pages, p2: connection(files.slice(100), { total: files.length }) } }));
+	expect(full.files).toEqual(files);
+	expect(full.gaps).toEqual([]);
+	const partial = await collect(fakeRunner({ pr, files: pages }));
+	expect(partial.files).toHaveLength(100);
+	expect(partial.gaps.join()).toContain("100 of 140");
+	expect(partial.readiness).toContain("changed files incomplete");
+});
+
+test("a review snapshot cannot mix revisions or silently repeat file paths", async () => {
+	for (const changes of [{ headRefOid: "c".repeat(40) }, { baseRefOid: SHA }, { baseRefName: "other" }, { state: "CLOSED" }, { isDraft: true }, { reviewDecision: "CHANGES_REQUESTED" }]) {
+		const result = await collectPrFeedback(fakeRunner({ changes }), defaults);
+		expect(result.ok).toBe(false);
+	}
+	const files = [{ path: "same" }, { path: "same" }];
+	const feedback = await collect(fakeRunner({ pr: { changedFiles: 2 }, files: { "": connection(files) } }));
+	expect(feedback.gaps.join()).toContain("Changed files");
+	expect(feedback.readiness).toContain("unknown");
+});
+
+test("a missing review decision does not invent a mandatory approval", async () => {
+	const routine = await collect(fakeRunner({ pr: { reviewDecision: "" } }));
+	expect(routine.readiness).toContain("check verification and policy");
+	const protectedPR = await collect(fakeRunner({ pr: { reviewDecision: "REVIEW_REQUIRED" } }));
+	expect(protectedPR.readiness).toContain("review required");
+});
+
+test("a GitHub deletion and addition at one path represent a single file type change", async () => {
+	const path = "pi/AGENTS.md";
+	const deleted = { path, changeType: "DELETED", additions: 0, deletions: 96 };
+	const added = { path, changeType: "ADDED", additions: 1, deletions: 0 };
+	for (const [first, last] of [[deleted, added], [added, deleted]]) {
+		const runner = fakeRunner({
+			pr: { changedFiles: 1 },
+			files: { "": connection([first], { total: 2, next: "second" }), second: connection([last], { total: 2 }) },
+		});
+		const feedback = await collect(runner);
+		expect(feedback.files).toEqual([{ path, additions: 1, deletions: 96 }]);
+		expect(feedback.gaps).toEqual([]);
+		expect(graphqlCalls(runner.calls, "files(")[0][3]).toContain("changeType");
+	}
+	for (const [rows, count, total] of [
+		[[{ ...added, additions: -1 }], 1, 1], [[{ ...added, path: "" }], 1, 1],
+		[[added, added], 1, 2], [[deleted, deleted], 1, 2],
+		[[added, deleted, added], 1, 3], [[added, deleted], 2, 2],
+		[[added, deleted], 1, 3], [[added, { ...deleted, additions: 1 }], 1, 2],
+		[[deleted, { ...added, changeType: "MODIFIED" }], 1, 2],
+	] as const) {
+		const feedback = await collect(fakeRunner({
+			pr: { changedFiles: count },
+			files: { "": connection([...rows], { total }) },
+		}));
+		expect(feedback.gaps.join()).toContain("Changed files");
+		expect(feedback.readiness).toContain("unknown");
+	}
 });

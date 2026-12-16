@@ -1,53 +1,58 @@
-# agent-kit
+# Agent Kit
 
-Instructions, skills, Pi extensions, and Claude Code mods shared by Pi and Claude Code. Agent configuration
-(models, providers, permissions) stays the user's.
+Codex is the primary runtime. Pi and OpenCode share its [working principles](instructions/AGENTS.md) through relative symlinks. One agent owns the requested outcome. Describe the outcome and the target in ordinary language.
 
-| Path | Used by | Contents |
-| --- | --- | --- |
-| `skills/` | Pi, Claude | Shared skills; licenses for adapted skills sit alongside them |
-| `pi/` | Pi | `AGENTS.md`, worktree guidance, extensions and their tests, prompt, theme |
-| `claude/` | Claude Code | `CLAUDE.md`, exported skills and adaptations, the trial-tools Mod, status line |
-| `agentic/` | You and agents | The `agentic` CLI: `rulesets` (the GitHub backstop) and `upstream-drift` (changes in adapted upstream skills) |
+| Request | Stopping point |
+| --- | --- |
+| Review this | Findings and evidence, with the tree untouched |
+| Should we add this feature? | A recommendation grounded in the user problem, including what to leave out |
+| How should this interaction work? | A concrete walkthrough of what a user sees and does, including recovery where it matters |
+| Why is the service slow? | Evidence for the cause or the narrowest known failure, what remains uncertain and the next step. No changes implied. |
+| Implement this | Complete local change, tested against the agreement |
+| Open a PR | Validated commit, published PR and confirmed target |
+| Get this PR green | Relevant failures addressed and checks re-read on the latest head |
+| Ship this PR | Authorized landing after verification and review, with the result checked |
+| Finish while I'm away | The agreed endpoint, within existing permissions |
+| Stop | Halt outstanding work and retries |
 
-The repository root is a [Pi package](https://www.npmjs.com/package/@earendil-works/pi-coding-agent): Pi loads the
-extensions, skills, prompt, and theme from it in place. Claude Code reads linked files.
+## What loads
 
-## Install
+The clients choose from six shared skills based on the task. You can ask for the outcome directly. Only the relevant technical references need to be opened.
 
-The kit runs on Bun. Clone it, run `bun install --frozen-lockfile --production` in the checkout, and put
-`agentic/bin/agentic` on `PATH`. An install that schedules T3 automations (`skills/t3-automation`) keeps the
-checkout detached at a reviewed commit, never on a branch or in a linked worktree.
+| Skill | When it helps |
+| --- | --- |
+| [product-design](skills/product-design/SKILL.md) | Deciding whether to build something, shaping the smallest useful change or working out how an interaction should look and feel. Discussion alone creates no files or review steps. |
+| [code-design](skills/code-design/SKILL.md) | Writing or restructuring code and reviewing code design. Covers invariants, direct control flow, data layout, deterministic execution, ownership and simplification. |
+| [diagnosis](skills/diagnosis/SKILL.md) | Investigating a live fault or past incident across Linux and bare metal, containers, Kubernetes, AWS and GCP, networks, S3-compatible storage and databases. Works without a repository. |
+| [verification](skills/verification/SKILL.md) | Reproducing a local defect, checking code and product behavior, testing removal, recovering from interruption or following a PR through review. |
+| [create-verification](skills/create-verification/SKILL.md) | Creating a repeatable exercise for an important path that existing checks cannot cover. |
+| [maintain-verification](skills/maintain-verification/SKILL.md) | Keeping existing checks and guides current as features change, and distinguishing stale tests from a product defect. |
 
-An install also needs a timer outside any agent (launchd, systemd, or cron) that runs
-`bun <kit>/skills/background-run/scripts/watchdog.ts scan` every 15 minutes, where `<kit>` is the checkout's
-absolute path, with the same `HOME` and `XDG_STATE_HOME` the agents see. The timer must find `bun`: a timer's
-default `PATH` often lacks it, so give `bun`'s absolute path or set `PATH`. When the agents set
-`AGENTIC_WATCHDOG_DIR`, it overrides the registry location, so give the timer the same value. The timer tells
-the user when an unattended run stops; without it, `background-run` reports every run as not watched ("never
-scanned").
+For example, adding a command to an existing CLI should update the affected exercise. A spelling fix needs only a direct check. A missing skill directory alone never requires adding a harness. [verify-agent-kit](.agents/skills/verify-agent-kit/SKILL.md) belongs only to this repository.
 
-- **Claude Code:** link the files and add the `settings.json` entries listed in
-  [claude/README.md](claude/README.md#install).
-- **Pi:** add the checkout as a local package (the root's `package.json` lists the extensions, skills, prompts,
-  and themes Pi loads), and link `pi/AGENTS.md` and `pi/WORKTREE_STREAMS.md` into Pi's agent directory.
+- **Codex** uses [AGENTS.md](codex/AGENTS.md), the [Astra 6.3 High defaults](codex/config.toml) and an optional [Persistent profile](codex/persistent.config.toml). Place the instructions and profiles in the Codex home, preserving unrelated settings. Link each directory in [the shared skill list](package.json) under `pi.skills` into `~/.agents/skills/` by its directory name. Keep user-owned entries intact. Use `codex --profile persistent` for sustained reasoning. Choose other settings explicitly in the runtime.
+- **Pi** uses [the shared instructions](pi/AGENTS.md) in its agent directory. Add this repository as a local package and set provider `openai-codex`, model `gpt-6.3-astra` and thinking level `high`. The [package](package.json) exports the same shared skills, a theme and twelve extensions for Git protection, PR feedback, validation, language diagnostics and navigation, output redaction, diffs, clipboard, PDFs, questions, usage and local completion notifications. Optional system tools include language servers, Poppler, a zsh `copy` helper and `modelusage`.
+- **OpenCode** uses [the same instructions](opencode/AGENTS.md), [Astra 6.3 High](opencode/opencode.json) and the same [shared skill links](https://opencode.ai/docs/skills/) as Codex. Link the instructions into the OpenCode config directory and preserve any personal instructions or [model settings](https://opencode.ai/docs/models/). Authenticate with the provider directly. Link [the guard](opencode/git-guard.ts) into the `plugins/` directory of an OpenCode 2 installation with [server plugin support](https://opencode.ai/docs/build/plugins/server). Keep the source checkout intact for relative imports.
+- **Git protection** uses the OpenCode permission hook, Pi interceptor or a trusted Codex `PreToolUse` command hook matching `^Bash$`. Run `bun /absolute/path/to/agentic/tools/git-guard/cli.ts --codex-hook` with the event on stdin. It refuses recognizable attempts to skip Git hooks. Command matching is best effort. Keep runtime permissions, repository hooks and server protections in force.
 
-To learn how to prompt an agent that has the kit installed (starting a project, adding a feature, prototyping,
-handing work off, and where the agent stops for you), read the [user guide](docs/guide/README.md).
+When upgrading, replace only resources owned by the previous setup. Remove obsolete managed roles, skill links, hooks, jobs and package entries. Preserve unrelated settings, credentials, sessions and recovery copies. Confirm the actual loaded resources in a fresh session before using them.
 
-## Agentic stack
+## Operational tools
 
-The instructions carry a standing default for what agents may do on their own (local work, and `agent/*` branches and pull requests in repositories you own), planning only at one-way doors, and a decide-and-report contract: the agent decides and reports reversible calls, asks you only one-way doors and product or preference calls (with options, a recommendation, and the default it will take), and under a mode you invoke for a run applies the default for a product or preference call and reports it instead of waiting. Merging and landing happen only in the autopilot-stack, ship, and autopilot-full modes your own words invoke per run ("autopilot", "land these", "ship it"; "stack them, I'll land" keeps landing with you; `babysit-and-ship`): a fresh verifier records a verdict per pull request (`agentic verify`, kept in pstack's `orch` ledger), `agentic watch-pr` follows the stack, and the agent merges only after `agentic verify status` passes for the exact head it merges. A pull request that changes the verification policy itself lands only when you approve it in words, which the coordinator records as a `countersigned` verdict. TypeSafe's Jev adds two advisory checks (`agentic jev`). In public repositories, a PR it rates a likely one-way door gets a second review before it lands. Every task prompt in Claude Code and Pi is routed ([ADR 0002](docs/adr/0002-task-routing.md)), and since 2026-10-14 the door, lookup, and loop notes are delivered as advice on trial, never as a block, and measured with `agentic jev route-report`; turns the runtime starts itself, such as task notifications, are recorded but never sent. Each prompt adds one record without its text to `$XDG_STATE_HOME/agentic/task-route/`. A repository that commits `.agents/jev-opt-out` never sends its prompts, and `AGENTIC_ROUTE=off` stops routing for a session. The hooks need a TypeSafe key in `TYPESAFE_API_KEY` or, on macOS, the keychain item `typesafe-jev`; Pi uses the TypeSafe credential in its own registry. Text containing a common credential format is never sent. GitHub rulesets are the hard backstop against deleting or force-pushing the default branch (`agentic rulesets`), and verification skills live in the product repositories. [ADR 0001](docs/adr/0001-agentic-stack.md) records the decision. That includes why the larger local policy gate is parked on the `agent/reference-full-stack` branch.
+Put `agentic/bin` on PATH with Bun and Git. GitHub commands need an authenticated `gh`. There are no package dependencies to install.
 
-## Develop
+| Command | Purpose |
+| --- | --- |
+| `agentic baseline audit DIR` | Inspect a repository. Explicit `apply` refuses linked destination directories and preserves existing project instructions, including Pi fallbacks. |
+| `agentic rulesets plan OWNER/REPO` | Inspect default-branch protections. An explicitly authorized `apply` can create a missing baseline. It leaves existing protections intact. |
+| `agentic pr-feedback PR --repo OWNER/REPO` | Read checks, threads, annotations and retrieval gaps. |
+| `agentic watch-pr PR --repo OWNER/REPO --head SHA --base BRANCH` | Wait on one revision and target for up to 15 minutes by default. One terminal event, no writes. |
+| `agentic verify status PR` | Inspect local evidence for a fetched PR in the current GitHub repository. |
 
-```sh
-bun install --frozen-lockfile
-scripts/validate   # needs Bun, ripgrep, zsh, and Python
-```
+See [PR verification](skills/verification/references/pull-requests.md) for recording evidence and preflight. Local records live in the common Git directory under `agentic/verification.sqlite`. Verification binds the repository, PR, base, target, head and a fingerprint of every changed path, mode and object ID. Earlier patch IDs need fresh evidence. A local record cannot authenticate a human or authorize a merge. A foreground wait ends with its process. Resume by checking the live target before retrying.
 
-It checks for private literals, validates every skill, and runs the agentic tool, Pi extension, and Claude Mod tests
-with Bun, the runtime the kit runs on. An install picks up a change once it updates its checkout.
+## Development
 
-Repository-authored files are MIT licensed. Adapted skills keep their upstream licenses; see
-[skills/README.md](skills/README.md).
+Run `scripts/validate` with Bun, Git, Python 3, ripgrep and zsh. See [repository instructions](AGENTS.md) for isolated exercises and runtime tests.
+
+Engineering and verification references draw on Lauren Tan's PStack and Cursor team kit in [cursor/plugins](https://github.com/cursor/plugins), [Matt Pocock's skills](https://github.com/mattpocock/skills) and [HumanLayer's skills](https://github.com/humanlayer/skills). Their MIT notices remain under `skills/`.

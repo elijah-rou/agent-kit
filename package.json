@@ -1,19 +1,37 @@
 {
   "name": "agent-kit",
   "private": true,
-  "description": "Instructions, skills, Pi extensions, and Claude Code mods shared by Pi and Claude Code.",
+  "description": "Shared product design, engineering, diagnosis and verification tools for Codex, Pi and OpenCode.",
   "license": "MIT",
   "type": "module",
   "pi": {
-    "extensions": ["./pi/extensions/*.ts"],
-    "skills": ["./skills"],
-    "prompts": ["./pi/prompts/*.md"],
-    "themes": ["./pi/themes/*.json"]
+    "extensions": [
+      "./pi/extensions/copy.ts",
+      "./pi/extensions/diff.ts",
+      "./pi/extensions/gh-pr-feedback.ts",
+      "./pi/extensions/git-interceptor.ts",
+      "./pi/extensions/lsp-diagnostics.ts",
+      "./pi/extensions/lsp-navigation.ts",
+      "./pi/extensions/notify.ts",
+      "./pi/extensions/pdf-tools.ts",
+      "./pi/extensions/pi-cloak.ts",
+      "./pi/extensions/project-validate.ts",
+      "./pi/extensions/question.ts",
+      "./pi/extensions/usage.ts"
+    ],
+    "skills": [
+      "./skills/code-design",
+      "./skills/create-verification",
+      "./skills/diagnosis",
+      "./skills/maintain-verification",
+      "./skills/product-design",
+      "./skills/verification"
+    ],
+    "themes": [
+      "./pi/themes/*.json"
+    ]
   },
   "bin": {
     "agentic": "./agentic/bin/agentic"
-  },
-  "dependencies": {
-    "commander": "14.0.0"
   }
 }

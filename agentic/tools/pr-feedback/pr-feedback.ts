@@ -32,18 +32,21 @@ export interface Runner {
 export function commandEnvironment(base: Readonly<Record<string, string | undefined>>): Record<string, string> {
 	const environment: Record<string, string> = {};
 	for (const [key, value] of Object.entries(base)) if (value !== undefined && key !== "GH_FORCE_TTY") environment[key] = value;
+	environment.GH_HOST = "github.com";
 	environment.NO_COLOR = "1";
 	environment.CLICOLOR_FORCE = "0";
 	environment.GH_PROMPT_DISABLED = "1";
 	return environment;
 }
 
-export function processRunner(cwd: string): Runner {
+export function processRunner(cwd: string, signal?: AbortSignal): Runner {
 	const env = commandEnvironment(process.env);
 	const run = (command: string, args: readonly string[], timeoutMs: number) =>
-		new Promise<RunResult>((resolve) => {
-			const options = { cwd, encoding: "utf8" as const, shell: false, timeout: timeoutMs, maxBuffer: 64_000_000, env };
+		new Promise<RunResult>((resolve, reject) => {
+			signal?.throwIfAborted();
+			const options = { cwd, signal, killSignal: "SIGKILL" as const, encoding: "utf8" as const, shell: false, timeout: timeoutMs, maxBuffer: 64_000_000, env };
 			execFile(command, [...args], options, (error, stdout, stderr) => {
+				if (signal?.aborted) return reject(signal.reason);
 				if (error) resolve({ ok: false, error: (stderr || stdout).trim() || error.message });
 				else resolve({ ok: true, stdout });
 			});
@@ -184,47 +187,57 @@ export async function collectPrFeedback(runner: Runner, options: CollectOptions)
 	if (!found.ok) return { ok: false, stage: "find", error: found.error };
 	const number = found.value;
 
-	const view = await ghJson<PrView>(runner, ["pr", "view", String(number), "--repo", repo, "--json", PR_VIEW_FIELDS]);
+	const view = await ghJson<PrView>(runner, ["pr", "view", String(number), "--repo", "github.com/" + repo, "--json", PR_VIEW_FIELDS]);
 	if (!view.ok) return { ok: false, stage: "read", error: view.error };
 	const pr = view.value;
+	if (pr.number !== number || pr.url?.toLowerCase() !== `https://github.com/${repo.toLowerCase()}/pull/${number}`) {
+		return { ok: false, stage: "read", error: "GitHub returned a different PR target" };
+	}
 	if (!/^[0-9a-f]{40}$/.test(pr.headRefOid)) return { ok: false, stage: "read", error: `unexpected head SHA "${pr.headRefOid}"` };
 
-	const [threadsAll, reviews, comments, checkRuns, statuses] = await Promise.all([
+	const [threadsAll, reviews, comments, checkRuns, statuses, files] = await Promise.all([
 		collectPages(prConnection<RawThread>(runner, repo, number, "reviewThreads", THREAD_FIELDS), null),
 		collectPages(prConnection<RawReview>(runner, repo, number, "reviews", REVIEW_FIELDS), null),
 		collectPages(prConnection<RawComment>(runner, repo, number, "comments", COMMENT_FIELDS), null),
 		collectRestPages(runner, `repos/${repo}/commits/${pr.headRefOid}/check-runs`, checkRunsPage, PAGE_SIZE * MAX_PAGES),
 		collectRestPages(runner, `repos/${repo}/commits/${pr.headRefOid}/status`, statusesPage, PAGE_SIZE * MAX_PAGES),
+		changedFiles(runner, repo, pr),
 	]);
 	const shown = threadsAll.items.filter((thread) => (options.includeResolved || !thread.isResolved) && (options.includeOutdated || !thread.isOutdated));
 	const threads = { ...threadsAll, items: await completeThreads(runner, shown), hidden: threadsAll.items.length - shown.length };
 	const failedRuns = checkRuns.items.filter((check) => check.outcome === "failure");
 	const annotations = options.includeAnnotations ? await collectAnnotations(runner, repo, failedRuns, options.limit) : { items: [], total: null, truncated: false, error: null };
 
+	const fields = ["number", "url", "headRefOid", "baseRefOid", "headRefName", "baseRefName", "state", "isDraft", "reviewDecision", "changedFiles"] as const;
+	const after = await ghJson<PrView>(runner, ["pr", "view", String(number), "--repo", "github.com/" + repo, "--json", fields.join(",")]);
+	if (!after.ok) return { ok: false, stage: "read", error: after.error };
+	if (fields.some(field => after.value[field] !== pr[field])) {
+		return { ok: false, stage: "read", error: "PR changed while retrieving feedback. Read the current revision again." };
+	}
 	const facts = prFacts(pr);
 	const merge = mergeFacts(facts);
 	const checks = [...checkRuns.items, ...statuses.items];
 	const signals: Signals = {
 		merge,
-		unresolvedThreads: threadsAll.items.filter((thread) => !thread.isResolved && !thread.isOutdated).length,
+		unresolvedThreads: threadsAll.items.filter((thread) => !thread.isResolved).length,
 		failingChecks: checks.filter((check) => check.outcome === "failure").length,
 		pendingChecks: checks.filter((check) => check.outcome === "pending").length,
-		unknown: unknownFields(facts, merge, { "review threads": threadsAll, "check runs": checkRuns, "commit statuses": statuses }),
+		unknown: unknownFields(facts, merge, { "review threads": threadsAll, "check runs": checkRuns, "commit statuses": statuses, "changed files": files }),
 	};
 	const feedback: Feedback = {
 		repo,
 		...facts,
 		readiness: readiness(facts, signals),
 		blockers: blockers(facts, signals),
-		gaps: gaps(facts, merge, { threads: threadsAll, shown: threads.items, reviews, comments, checkRuns, statuses, annotations }),
+		gaps: gaps(facts, merge, { threads: threadsAll, shown: threads.items, reviews, comments, checkRuns, statuses, annotations, files }),
 		threads,
 		reviews: { ...reviews, items: reviews.items.map(toReview) },
 		comments: { ...comments, items: comments.items.map(toComment) },
 		checkRuns,
 		statuses,
 		annotations,
-		files: (pr.files ?? []).map((file) => ({ path: file.path, additions: file.additions ?? 0, deletions: file.deletions ?? 0 })),
-		changedFiles: pr.changedFiles ?? (pr.files ?? []).length,
+		files: files.items,
+		changedFiles: pr.changedFiles ?? files.items.length,
 	};
 	return { ok: true, feedback };
 }
@@ -259,7 +272,7 @@ async function detectPr(runner: Runner, repo: string, repoExplicit: boolean): Pr
 	}
 	if (branch.length === 0) return notFound("");
 	// `gh pr list --head` matches the branch name in every fork; keep only heads in this repository.
-	const listed = await ghJson<ListedPr[]>(runner, ["pr", "list", "--repo", repo, "--head", branch, "--state", "open", "--limit", String(LISTED_PRS_MAX), "--json", "number,isCrossRepository,headRepositoryOwner"]);
+	const listed = await ghJson<ListedPr[]>(runner, ["pr", "list", "--repo", "github.com/" + repo, "--head", branch, "--state", "open", "--limit", String(LISTED_PRS_MAX), "--json", "number,isCrossRepository,headRepositoryOwner"]);
 	if (!listed.ok) return notFound(` (${listed.error})`);
 	const owner = repo.split("/")[0].toLowerCase();
 	const own = listed.value.filter((pr) => !pr.isCrossRepository && pr.headRepositoryOwner?.login?.toLowerCase() === owner);
@@ -275,7 +288,7 @@ async function detectPr(runner: Runner, repo: string, repoExplicit: boolean): Pr
 type Json<T> = { ok: true; value: T } | { ok: false; error: string };
 
 async function ghJson<T>(runner: Runner, args: string[]): Promise<Json<T>> {
-	const result = await runner.gh(args);
+	const result = await runner.gh(args[0] === "api" ? [...args, "--hostname", "github.com"] : args);
 	if (!result.ok) return result;
 	if (result.stdout.trim() === "") return { ok: false, error: `gh ${args.slice(0, 2).join(" ")} returned no output` };
 	try {
@@ -344,7 +357,7 @@ const THREAD_COMMENTS_QUERY = `query($id: ID!, $after: String) { node(id: $id) {
 
 type PageFetcher<T> = (after: string | null) => Promise<Json<Connection<T>>>;
 
-function prConnection<T>(runner: Runner, repo: string, number: number, field: "reviewThreads" | "reviews" | "comments", selection: string): PageFetcher<T> {
+function prConnection<T>(runner: Runner, repo: string, number: number, field: "reviewThreads" | "reviews" | "comments" | "files", selection: string): PageFetcher<T> {
 	const query = `query($owner: String!, $name: String!, $number: Int!, $after: String) { repository(owner: $owner, name: $name) { pullRequest(number: $number) { ${field}(first: ${PAGE_SIZE}, after: $after) { ${CONNECTION_FIELDS} nodes { ${selection} } } } } }`;
 	const [owner, name] = repo.split("/");
 	return async (after) => {
@@ -553,11 +566,37 @@ interface PrView {
 	baseRefName: string;
 	headRefName: string;
 	headRefOid: string;
+	baseRefOid: string;
 	changedFiles?: number;
-	files?: { path: string; additions?: number; deletions?: number }[];
 }
 
-const PR_VIEW_FIELDS = "number,title,url,state,isDraft,mergeable,mergeStateStatus,reviewDecision,baseRefName,headRefName,headRefOid,changedFiles,files";
+const PR_VIEW_FIELDS = "number,title,url,state,isDraft,mergeable,mergeStateStatus,reviewDecision,baseRefName,headRefName,headRefOid,baseRefOid,changedFiles";
+
+async function changedFiles(runner: Runner, repo: string, pr: PrView): Promise<Retrieved<ChangedFile>> {
+	type Row = ChangedFile & { changeType: string };
+	const list = await collectPages(prConnection<Row>(runner, repo, pr.number, "files", "path changeType additions deletions"), null);
+	const total = pr.changedFiles ?? null;
+	if (list.error || list.truncated) return { ...list, total };
+	const inconsistent = { ...list, total, error: "missing or inconsistent file metadata" };
+	if (total === null || list.total !== list.items.length) return inconsistent;
+	const count = (n: number) => Number.isSafeInteger(n) && n >= 0;
+	if (list.items.some(row => !row?.path || !count(row.additions) || !count(row.deletions))) return inconsistent;
+	const grouped = Map.groupBy(list.items, file => file.path);
+	if (grouped.size !== total) return inconsistent;
+	const items: ChangedFile[] = [];
+	for (const [path, rows] of grouped) {
+		if (rows.length === 1) {
+			const { additions, deletions } = rows[0];
+			items.push({ path, additions, deletions });
+			continue;
+		}
+		const added = rows.find(row => row.changeType === "ADDED" && row.deletions === 0);
+		const deleted = rows.find(row => row.changeType === "DELETED" && row.additions === 0);
+		if (rows.length !== 2 || !added || !deleted) return inconsistent;
+		items.push({ path, additions: added.additions, deletions: deleted.deletions });
+	}
+	return { items, total, truncated: false, error: null };
+}
 
 type PrFacts = Pick<Feedback, "number" | "title" | "url" | "state" | "isDraft" | "mergeable" | "mergeStateStatus" | "reviewDecision" | "headRefName" | "baseRefName" | "headSha">;
 
@@ -663,7 +702,9 @@ function readiness(pr: PrFacts, signals: Signals): string {
 	if (merge.blocked) return "blocked: required reviews, checks, or rules not satisfied (merge state BLOCKED)";
 	if (signals.unknown.length > 0) return `unknown: ${signals.unknown.join(", ")}`;
 	if (pr.reviewDecision === "APPROVED") return "ready: approved and no blockers found";
-	return "needs review or comment-only follow-up";
+	if (pr.reviewDecision === "REVIEW_REQUIRED") return "blocked: review required by repository";
+	if (pr.reviewDecision === null) return "no review decision reported, check verification and policy";
+	return "unknown: unexpected review decision";
 }
 
 function blockers(pr: PrFacts, signals: Signals): string[] {
@@ -689,6 +730,7 @@ interface GapSources {
 	checkRuns: Retrieved<unknown>;
 	statuses: Retrieved<unknown>;
 	annotations: Retrieved<unknown>;
+	files: Retrieved<unknown>;
 }
 
 function gaps(pr: PrFacts, merge: MergeFacts, sources: GapSources): string[] {
@@ -696,7 +738,7 @@ function gaps(pr: PrFacts, merge: MergeFacts, sources: GapSources): string[] {
 	const fields = `mergeable ${pr.mergeable ?? "missing"}, merge state ${pr.mergeStateStatus ?? "missing"}`;
 	if (pr.state === "OPEN" && merge.unknown === "not-computed") found.push(`Mergeability is unknown (${fields}): GitHub has not computed it yet; run again shortly`);
 	if (pr.state === "OPEN" && merge.unknown === "unrecognized") found.push(`Merge state ${pr.mergeStateStatus} is not one this tool knows; readiness is unknown`);
-	const lists: [string, Retrieved<unknown>][] = [["Review threads", sources.threads], ["Reviews", sources.reviews], ["Top-level comments", sources.comments], ["Check runs", sources.checkRuns], ["Commit statuses", sources.statuses]];
+	const lists: [string, Retrieved<unknown>][] = [["Review threads", sources.threads], ["Reviews", sources.reviews], ["Top-level comments", sources.comments], ["Check runs", sources.checkRuns], ["Commit statuses", sources.statuses], ["Changed files", sources.files]];
 	for (const [label, list] of lists) {
 		const gap = retrievalGap(label, list);
 		if (gap !== null) found.push(gap);
@@ -827,7 +869,7 @@ function threadLines(feedback: Feedback, limit: number): string[] {
 		}
 	}
 	lines.push(...moreLine(Math.min(items.length, limit), items.length, limit));
-	if (hidden > 0) lines.push(`${hidden} resolved or outdated thread(s) not shown.`);
+	if (hidden > 0) lines.push(`${hidden} resolved or outdated thread(s) not shown. Use --include-outdated to inspect older unresolved threads.`);
 	return lines;
 }
 

@@ -1,21 +1,9 @@
-# Memory and ownership in Rust
+# Rust ownership
 
-The goal is ownership a reader can follow without lifetime puzzles: each value has one obvious owner, borrows are short, and shared or cyclic structures use explicit handles.
+Start with one owner. Pass a slice or borrow for temporary access and move values at ownership transfer. Shorten borrows or separate reading from mutation before reaching for a clone. Make an expensive copy a deliberate decision.
 
-## Choose the holder
-
-- **One owner:** plain owned values, `Vec<T>`, and `Box<T>`. This is the default.
-- **Read-only sharing across threads or tasks:** `Arc<T>` of immutable data. Prefer passing `&T` or cloning the `Arc` over interior mutability.
-- **Shared mutable state:** one owner that others message (a task, an actor, or a channel), or `Arc<Mutex<T>>` behind a small API that holds the lock briefly. Avoid webs of `Rc<RefCell<T>>`.
-- **Graphs, trees with parent links, and caches:** store nodes in a `Vec<T>` or slab, and refer to them by typed index handles such as `struct NodeId(u32)`, rather than references or reference-counted cycles.
-- **Many short-lived allocations with one lifetime:** an arena (`bumpalo`, or a `Vec` reset per phase) freed once at the end of the phase.
-
-## Rules
-
-- Keep lifetimes local. When a struct needs a lifetime parameter to hold a borrow, consider owning the data or storing an index instead.
-- Do not `.clone()` just to satisfy the borrow checker; restructure so the borrow ends, or clone something cheap (an `Arc` or a handle) deliberately.
-- Preallocate with `with_capacity` from named limits and keep allocation out of hot loops; reuse buffers with `clear()`.
-- Prefer exhaustive `match` over `if let` chains, and iterator adapters over index loops, except in hot paths where a plain loop is clearer or measurably faster.
-- Make invalid states unrepresentable with enums and newtypes, and keep constructors as the only way to build checked types.
-- Minimize `unsafe`. Isolate each block behind a safe API, write a `// SAFETY:` comment stating the invariant it relies on, and assert that invariant in debug builds.
-- Treat `unwrap` and `expect` as assertions: use them only for true invariants, with a message saying why the value must be present.
+- Use owned collections or a boxed value for independent ownership. Prefer indices or typed handles for graph relationships. Check stale handles if slots can be reused.
+- Share immutable data across threads with an Arc. For mutation, choose an owning task with messages or a small synchronized API with a named invariant. Avoid holding a synchronous lock across await. Test cancellation and poisoned or interrupted operations as applicable.
+- Use enums and exhaustive matches for state transitions. Make invalid construction inaccessible. Reserve unwrap and expect for demonstrated invariants. Propagate expected failures with useful context.
+- Reserve capacity from checked limits and reuse buffers on measured hot paths. Account for destructor order on early returns, partial initialization and unwind.
+- Isolate unsafe operations behind a safe boundary. Establish alignment, initialization, validity, aliasing, lifetime and drop requirements. Keep mandatory safety documentation. Exercise the boundary under Miri or appropriate sanitizers where available.

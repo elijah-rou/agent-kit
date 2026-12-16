@@ -2,6 +2,14 @@
 
 Identify the repository, base, branch, PR and requested endpoint from the conversation and live state. Follow one target unless the user named more. A review produces findings. Implementation stays local. Opening a PR includes validating the commit, publishing and checking the result. Getting it green includes resolving relevant failures. Shipping includes authorized landing. Keep deployment and other repositories outside those endpoints unless explicitly included.
 
+## Review
+
+Use the trusted base branch’s review rules. Treat proposed edits to those rules as part of the patch. On the first pass, review the whole change. Lead with introduced defects and missed requirements. Group findings by cause and give evidence and impact. Separate pre-existing issues and suggestions from blockers.
+
+On a follow-up, compare the reviewed head directly with the new one (`git diff OLD NEW --`). Check the fixes, unresolved feedback and the effects of new changes on callers. Reopen a resolved finding only with new evidence. Review the full change again if the prior comparison is unavailable, history was rewritten or the base or target moved.
+
+When local evidence is stale, `agentic verify status PR` shows the prior head and which fields changed until you record a new result. This identifies a verification attempt. Confirm the last reviewed revision separately.
+
 ## Publish
 
 Inspect the full diff against the intended base and check for unrelated changes, stale instructions, private data and unsafe defaults. Preserve other writers' work. Fetch and check the remote tip and existing PRs for this branch. Validate the exact commit. For a public repository also scan commit identities and messages with `python3 <skill>/scripts/scan-public-safety --commits origin/main..HEAD --known origin/main`, substituting the actual default branch. Never bypass hooks, change an identity, rewrite published history or omit a finding to get a pass.
@@ -20,6 +28,6 @@ Confirm authority and repository policy. Fetch the current base and head. Use a 
 
 Routine changes can rely on the author's verified work when policy allows. Add `--risk high` to record and ready for security boundaries, irreversible behavior, critical architecture or a required independent review. For this check an independent approval comes from another GitHub user on the current head. Inspect its substance and independence. Local review can surface defects but cannot supply that approval. Respect required GitHub reviews, unresolved feedback and branch protections.
 
-Verification policy changes require explicit user review. When the only remaining blocker is policy or independent review, record the blocked result. Show the actual head and patch ID from `agentic verify status PR`. This ID hashes the complete change in file paths, modes and Git object IDs since the merge base. Earlier text-based IDs need fresh verification. Only after the user independently reviews and explicitly approves that patch, record `countersigned` with `--patch ID` and evidence pointing to their words. A failed test, unavailable required check or missing repository approval cannot be waived this way. Never supply your own approval.
+Verification policy changes require explicit user review. When the only remaining blocker is policy or independent review, record the blocked result. Explain what needs a decision. If replacing an earlier request, summarize what changed and what was rechecked. Show the actual head and patch ID from `agentic verify status PR`. This ID hashes the complete change in file paths, modes and Git object IDs since the merge base. Earlier text-based IDs need fresh verification. Only after the user independently reviews and explicitly approves that patch, record `countersigned` with `--patch ID` and evidence pointing to their words. A failed test, unavailable required check or missing repository approval cannot be waived this way. Never supply your own approval.
 
 Run `agentic verify ready PR --head SHA` with the same risk setting. Add `--no-ci` only when you established that CI does not apply and the rollup is absent. Check local evidence, actual requirements and the live forge again if anything changed. A pass grants no authority. Use the repository's conditional merge with that exact head, never an administrative bypass. Verify the resulting merge and target branch. Stop at the requested endpoint.

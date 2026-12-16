@@ -4,7 +4,7 @@ import { blockers, fetchSnapshot } from "./ready.ts";
 import { gate, githubSlug, inspectPatch, ledgerPath, KIT_POLICY, POLICY_PATHS, readLedger, record, rejectDuplicates, run, SHA, VERDICTS, type Verdict } from "./verify.ts";
 
 const usage = `Usage: agentic verify <command> PR [options]
-  status PR
+  status PR                 Show the prior head and changed fields when local evidence is stale.
   record PR --head SHA --verdict KIND --evidence TEXT [--risk high] [--patch ID]
   ready PR --head SHA [--risk high] [--no-ci]
 
@@ -68,7 +68,15 @@ async function verify(options: ReturnType<typeof parse>) {
 	const entry = readLedger(file, revision);
 	const local = gate(revision, entry, !!policy.length);
 	console.log("Local evidence", local.state, local.verdict ?? "", high || policy.length ? "high" : local.risk);
-	if (command === "status") return local.state === "pass" ? 0 : 1;
+	if (command === "status") {
+		if (entry && local.state === "void") {
+			const fields = Object.keys(revision) as (keyof typeof revision)[];
+			const changed = fields.filter(key => revision[key] !== entry[key]);
+			const previous = SHA.test(entry.head) ? entry.head : "(invalid head)";
+			console.log("Previous evidence for", previous, "differs in", changed.join(", "));
+		}
+		return local.state === "pass" ? 0 : 1;
+	}
 	const snapshot = await fetchSnapshot(revision);
 	const reasons = blockers(revision, local, snapshot, { high, noCI: options["no-ci"] });
 	if (readLedger(file, revision)?.id !== entry?.id) reasons.push("local evidence changed");

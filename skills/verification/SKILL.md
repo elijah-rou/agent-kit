@@ -1,11 +1,11 @@
 ---
 name: verification
-description: Verify code and product changes, reproduce local bugs or test failures, check removals and UI interactions or follow a pull request through CI and review.
+description: Verify code and product changes, reproduce local bugs or test failures, check removals and UI interactions, review pull requests or follow them through CI and landing.
 ---
 
 # Verification
 
-Start with what the user should be able to observe. Read the applicable repository instructions, including any `verify-*` skill, and find the command that reaches the behavior. A one-line fix may need only a direct read and a diff. A risky migration deserves an isolated rehearsal, failure case and demonstrated recovery.
+Start with what the user should be able to observe. For pull requests, including read-only reviews, use the [PR guide](references/pull-requests.md). Read the applicable repository instructions, including any `verify-*` skill, and find the command that reaches the behavior. A one-line fix may need only a direct read and a diff. A risky migration deserves an isolated rehearsal, failure case and demonstrated recovery.
 
 ## Establish the outcome
 
@@ -17,7 +17,7 @@ Inspect the implementation and its callers. Reproduce the reported symptom with 
 
 1. Start with the smallest boundary that demonstrates behavior. Show that a regression check catches the defect on the prior revision, a controlled revert or a deliberately faulty fixture. Check observable results, including what stays untouched.
 2. Correct the cause. Run the same input through the new implementation. Inspect outputs, exit status and side effects independently. Diagnose failures, repair and repeat. Change approach when another identical attempt would teach nothing.
-3. Drive the real entry point and its affected neighbors. For a UI, reproduce the interaction in the application, inspect the rendered result before and after, and check relevant sizes, input methods and failure states. Use private screenshots or recordings when useful. Compilation alone cannot show that an interaction works.
+3. Drive the real entry point and its affected neighbors. For installed configuration, run the client in isolation without overrides. Check the effective setting and fallback warnings even on success. For a UI, reproduce the interaction in the application, inspect the rendered result before and after, and check relevant sizes, input methods and failure states. Use private screenshots or recordings when useful. Compilation alone cannot show that an interaction works.
 4. For removal, inspect shipped files, discovery, registration, dependencies, documentation and tests. Rehearse upgrades as well as a fresh installation. Check absence in the installed result and preservation of unrelated state. For installers, isolate inherited paths and compare unmanaged files and backups after every step.
 5. Run the canonical command and any exercise you created or repaired on the final tree. Confirm the intended cases actually ran. An empty selection or a syntax check alone proves no behavior. Rerun affected checks after changes. Compare the entire delivery against the agreement, including earlier commits and generated or installed outputs. Close remaining gaps within scope.
 
@@ -27,6 +27,6 @@ For measurements, [time the command](references/command-benchmarks.md) and [expl
 
 For extended work retain the target, revision, remaining conditions, evidence and next safe action in existing task state. Use runtime completion events or a bounded foreground wait on the exact process, service or job. Set a deadline and a condition for progress. Respond to failure, a changed revision, new feedback, a stall or completion. Cancel outstanding work on stop. A terminated session has no watcher.
 
-After interruption, re-read current state and authority. Check for already-completed effects and work by others. Reconcile duplicate signals. Never blindly retry a write whose outcome is unknown. For publication, monitoring or landing follow [pull requests](references/pull-requests.md).
+After interruption, re-read current state and authority. Check for already-completed effects and work by others. Reconcile duplicate signals. Never blindly retry a write whose outcome is unknown.
 
 Report the outcome, decisive evidence and gaps. Separate configured, loaded and observed behavior. Distinguish a product failure from an unavailable tool, timeout, cancellation, unsupported environment or inconclusive result. Bind evidence to the tested revision and relevant local changes. Keep credentials, personal identifiers and private data out of artifacts. Inspect visuals yourself. Scan public evidence with `python3 <skill>/scripts/scan-public-safety --paths <directory>`. Fix findings at the source.

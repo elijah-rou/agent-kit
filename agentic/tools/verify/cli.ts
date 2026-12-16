@@ -59,7 +59,11 @@ async function verify(options: ReturnType<typeof parse>) {
 	const high = risk === "high" || paths.some(p =>
 		/^(agentic\/tools\/(git-guard|rulesets)(\/|$)|opencode\/git-guard\.ts$|pi\/extensions\/git-interceptor\.ts$)/i.test(p));
 	console.log(`${repo}#${pr} ${state} head ${head} base ${target} ${base} patch ${patch}`);
-	if (policy.length) console.log("Verification policy changed", policy.slice(0, 3).join(", "));
+	if (policy.length) {
+		const preview = policy.slice(0, 3);
+		const omitted = policy.length - preview.length;
+		console.log("Verification policy changed", preview.join(", ") + (omitted ? ` (+${omitted} more)` : ""));
+	}
 	if (command === "record") {
 		record(file, revision, !!policy.length, verdict as Verdict, evidence!, high, approved);
 		console.log("Recorded locally", verdict);

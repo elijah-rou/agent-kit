@@ -207,6 +207,19 @@ test("status withholds malformed previous heads and private evidence", () => {
 	expect(status.stdout).not.toContain("private receipt");
 });
 
+test("the policy preview counts paths beyond those shown", () => {
+	const f = fixture();
+	const add = (name: string) => symlinkSync("check", join(f.repo, ".agents/skills/verify-" + name));
+	for (const name of ["a", "b", "c"]) add(name);
+	const preview = "Verification policy changed .agents/skills/verify-a, .agents/skills/verify-b, .agents/skills/verify-c";
+	f.view({ headRefOid: f.commit("three checks") });
+	expect(f.cli("status", "7").stdout).toContain(preview + "\n");
+	add("d");
+	add("e");
+	f.view({ headRefOid: f.commit("two more checks") });
+	expect(f.cli("status", "7").stdout).toContain(preview + " (+2 more)\n");
+});
+
 test("moving a discovery link out of policy still requires explicit countersign", () => {
 	const f = fixture();
 	f.git("mv", ".agents/skills/verify-app", "elsewhere");

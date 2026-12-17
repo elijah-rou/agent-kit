@@ -18,7 +18,7 @@ TypeScript models require Bun. Run explicit files, for example `tear test tests/
 Prove the check catches the prior defect or a controlled fault in a scratch copy. Inspect and rerun the printed replay command. Confirm the same assertion fails. After fixing the defect or removing the planted bug, replay the same case and rerun exploration. Investigate divergent replays.
 
 - **Property** (`tpbt2_`). Use `PBT_REPLAY` with the original runner and property. Preserve the shrunk input as an explicit example, such as `.example([...])` in TypeScript. Keep the local failure cache private.
-- **Model** (`tpbt1_`). Use `tear test` with the original file, test ID, flags and `--replay` token. Add `--twice` to compare replays. Keep an ordinary regression when reliable. Retain the model and replay when the schedule matters.
+- **Model** (`tpbt1_`). Use `tear test` with the original file, test ID, flags and `--replay` token. Add `--twice` to compare replays. Keep an ordinary regression when it reliably catches the defect. Preserve all valid outcomes. If either worker may win, assert one winner and matching ownership without fixing the winner's identity. Retain the model and replay when the schedule matters.
 
 For supported TypeScript models, pin the shrunk case **after** verifying the fix. For example, `tear pin FILE TOKEN --id double-claim --kind property --runner bun` records a passing replay in `tear.pins.json`. A `bug` pin expects a failing replay. Export with `tear export --pins`, check with `tear export --pins --check` and run the generated test. Bun exports need `@anomaly/tear/bun/preload` in the test preloads. Confirm the regression still catches the original fault.
 

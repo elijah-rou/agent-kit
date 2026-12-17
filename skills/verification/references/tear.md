@@ -10,10 +10,23 @@ Read `node_modules/@anomaly/tear/skills/tear/SKILL.md` or run the local `tear sk
 
 - **Property tests** use the existing runner (`@anomaly/tear/pbt` and its runner adapter in TypeScript). Start with one generator and one rule such as a round trip. Include boundaries and collisions.
 - **Model tests** drive the real implementation through a host. Start fresh each trial with one host, two to four actions, one or two named invariants and about ten steps. Inspect replies and check observable state after each step settles. Track only facts needed to judge the result. Substitute external services at the network boundary.
-- **Overlapping calls** belong in the first pass when production allows them. Declare `concurrency: 2` in the model and verify the host overlaps calls. Check the whole round without assuming reply order. For a queue, count successful claims for one job across both workers. A final owner field alone can hide a double claim.
-- **Task ordering** inside an application needs a host scheduler that controls the relevant tasks. Only then use `--schedule random` or `--schedule pct`. For races between processes, use a system (`*.system.ts`) with controlled messages and time. Verify the interleaving with a trace or coverage label.
+- **Overlapping calls** belong in the first pass when production allows them. For a local host (`*.tear.ts`), declare `concurrency: 2` and verify the calls overlap. Check the whole round without assuming reply order. For a queue, count successful claims for one job across both workers. A final owner field alone can hide a double claim.
+- **Task ordering** inside an application needs a host scheduler that controls the relevant tasks. Only then use `--schedule random` or `--schedule pct`. Verify the interleaving with a trace or coverage label.
 
-TypeScript models require Bun. Run explicit files, for example `tear test tests/queue.tear.ts --runs 200`. Omit `--concurrency` to use the declared width or narrow it for comparison. Expand one dimension per pass. Check which cases ran. For `tear test`, exit 0 means pass, 1 means failure (inspect the cause), 2 is inconclusive and 3 indicates usage or infrastructure trouble. Zero trials prove nothing.
+TypeScript models require Bun. Run explicit files, for example `tear test tests/queue.tear.ts --runs 200`. Omit `--concurrency` to use the local model's declared width or narrow it for comparison. Systems reject that flag. Expand one dimension per pass.
+
+For `tear test`, exit 0 means pass, 1 means failure, 2 is inconclusive and 3 indicates usage or infrastructure trouble. Check the executed steps and failure kind. A host that failed to start produced exit 1 and a replay token with zero steps. Report that blockage separately. A substitute harness can isolate the logic while the original replay remains unverified.
+
+## Match the control to the failure
+
+| Case | What to drive and check |
+| --- | --- |
+| CLI arguments | Generate argument arrays in the project's test runner. Spawn the real command without a shell. One saved argument `"a b"` became two on readback when the command flattened its arguments. Check a fresh invocation and the stored data. |
+| Timers | On a local host with `clock: "virtual"`, use `w.env.advance(ms)` to cross exact deadlines. Check just before and at expiry. This clock and a runtime scheduler cannot both own the host. Confirm the failure under the project's runtime too. |
+| Messages | A system (`*.system.ts`) takes one action per step. Hold a link with `w.env.hold("sender>printer")`, send a job, confirm cancellation through another client, then release the link. With `horizonMs: 0`, advance time explicitly. Check that only a second, uncancelled job prints. |
+| Browser | Use `browser()` from `@anomaly/tear-browser` with compatible Chromium. Submit two lookups through the controls. Answer the actual pending calls in both orders. Compare the visible result with the latest selection. Use `--record` to inspect the failing frame. |
+
+Count trials that reached the risk. In the browser example, the older reply arrived last in 93 of 200 passing trials. A run that only returned replies in submission order would miss the bug. If a coverage label includes a witness token, try replaying it against a controlled fault. A passing cancellation witness exposed the printer defect in six steps, one fewer than the original failure.
 
 ## Worked example with SQLite
 

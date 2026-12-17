@@ -15,9 +15,9 @@ Inspect the implementation and its callers. Reproduce the reported symptom with 
 
 ## Choose the smallest check
 
-Use a direct example when it settles the question. For property tests, model tests, fuzzing or deterministic simulation, [choose where to test](references/simulation.md). Run the closest project test or reproducer first. Prefer using or extending its harness. If the failure depends on an internal decision, control it where the system makes it.
+Use a direct example when it settles the question. For property tests, model tests, fuzzing or deterministic simulation, [choose where to test](references/simulation.md). Read the same guide when deciding how to start in a project without a simulator. Run the closest project test or reproducer first. Identify what it cannot generate, control or detect.
 
-Read [Testing with Tear](references/tear.md) for Tear tests and replays. When choosing a tool, open it only if Tear could cover a specific gap in generation, control or replay. An installed dependency or a missing simulator alone does not decide the choice.
+Read [Testing with Tear](references/tear.md) for Tear tests and replays or when Tear could close a specific gap. Prefer using or extending a suitable project harness. An installed dependency or a missing simulator alone does not decide the choice.
 
 ## Exercise and repair
 

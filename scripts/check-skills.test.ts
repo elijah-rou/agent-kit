@@ -82,6 +82,9 @@ test("every shared skill stays implicitly available and its guidance reachable",
 });
 
 test.each([
+	["create-verification", "cli-tui"],
+	["create-verification", "systems"],
+	["create-verification", "web"],
 	["diagnosis", "cloud"],
 	["diagnosis", "containers"],
 	["diagnosis", "database"],

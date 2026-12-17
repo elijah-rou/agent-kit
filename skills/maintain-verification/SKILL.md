@@ -13,7 +13,7 @@ Find the existing exercise, its callers, CI entry point, fixtures and documented
 
 Run the original exercise before editing it. If it stops early, exercise the remaining paths independently. Check instance health, build identity, prerequisites and isolated state before attributing a failure to the product. Inspect the real result even when the source looks correct.
 
-Before changing a generator, model, fuzz target or simulator, replay saved cases with the existing runner. Compare the events reached and the assertions exercised after the change. If a seed, schedule or input no longer replays, reproduce the original defect in isolation before replacing the case. Rerun exploration.
+Before changing a generator, model, fuzz target or simulator, replay saved cases with the existing runner. Compare the events reached and the assertions exercised after the change. A shorter run can silently drop the recovery phase or stop reversing replies. If a seed, schedule or input no longer replays, reproduce the original defect in isolation before replacing the case. Rerun exploration.
 
 For Tear, consult its guide in `verification`. Replay the token with any required simulator trace. Check exported tests against their pins and run them in the configured runner.
 

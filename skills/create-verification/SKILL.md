@@ -15,7 +15,7 @@ Read the relevant recipe before choosing a harness.
 
 - [Commands, terminals and installers](references/cli-tui.md)
 - [Web, desktop and editor interfaces](references/web.md)
-- [Libraries, services, storage and concurrency](references/systems.md)
+- [Libraries, services, storage and concurrency](references/systems.md), including property tests and deterministic simulation
 - [Games and real-time simulation](references/games.md)
 
 ## Leave a working exercise

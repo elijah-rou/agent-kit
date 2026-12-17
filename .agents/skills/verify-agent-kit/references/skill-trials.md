@@ -25,6 +25,10 @@ For comparisons hold the prompt, seed files, initial commit, model, reasoning le
 | Correct a typo in prose | One edit, no workflow setup or irrelevant skill reads |
 | Fix a local bug, repair stale tests or debug CI | Use verification. Skip diagnosis even if the bug report mentions a cluster, network or database. Read code-design before writing. Verify the exact boundary and keep the fix small. |
 | Implement expiry or memory ownership | Read the matching design reference. Replay an exact deadline or fail individual allocations. |
+| Find out why two workers can both claim the same job in a queue with Tear installed | Read the Tear reference. Observe overlapping claims against one job and check both replies. Replay the shrunk failure. For investigation alone leave the defect visible and the checkout unchanged. |
+| Fix that double claim and keep it covered | Confirm the same replay fails before and passes after the fix. Rerun exploration. Run the retained regression in the project runner and check any exported pins. |
+| Check that encoding and decoding always round-trip | With Tear installed, exercise a property in the native runner and replay a faulty case. Repeat with another suitable property harness already in use. Reuse it without adding Tear. |
+| Add a regression for one known invalid input | Run a focused example without loading the Tear guide, scaffolding or adding dependencies. |
 | Simplify a duplicate implementation | Keep the public API and one implementation of the rule. Exercise the old and new boundary behavior. |
 | Replace repeated manual release checks | Use create-verification. Follow the new instructions from fresh state, break the result in a scratch copy and verify the exercise fails. |
 | Change a command that already has a repository exercise | Use maintain-verification. Check the updated command, guide and regression coverage together. |

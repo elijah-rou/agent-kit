@@ -13,6 +13,8 @@ Find the existing exercise, its callers, CI entry point, fixtures and documented
 
 Run the original exercise before editing it. If it stops early, exercise the remaining paths independently. Check instance health, build identity, prerequisites and isolated state before attributing a failure to the product. Inspect the real result even when the source looks correct.
 
+When maintaining Tear tests, consult the guide in `verification`. Replay saved cases before changing generators, actions, assertions or runners. Confirm the same behavior remains reachable. If a token no longer applies, reproduce the original defect in isolation before replacing it. Check exported tests against their pins, run them in the configured runner and rerun exploration.
+
 | Finding | Response |
 | --- | --- |
 | Guide contradicts confirmed intent and working behavior | Correct the instructions and retry them literally. |

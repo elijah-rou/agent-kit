@@ -4,4 +4,6 @@ Build the exact configuration under test. Record toolchain, flags, target and re
 
 For concurrency, retain a seed, schedule or ordered trace. Force overlap at the shared invariant. Exercise cancellation, reordered replies and restart around the commit point. Check intermediate safety, bounded progress and downstream effect counts. Minimize each failing sequence into a regression case.
 
-Choose the language's native fuzzer or existing harness. Keep time bounds, failing inputs and a replay command. Exercise the public path under applicable leak, address, undefined behavior or race checkers in compatible builds. Check failure on partial initialization and shutdown. Measure performance separately on release builds under a representative workload. Report spread and the limiting resource.
+Reuse a suitable native fuzzer or existing harness. For property tests or deterministic simulation, follow the selection guidance in `verification` and its Tear reference when applicable. Give the project a bounded exploration command. Preserve failing inputs and a command to replay one case. Prove both commands on a controlled fault. Document the invariant, tool versions, runner setup and any uncontrolled effects.
+
+Exercise the public path under applicable leak, address, undefined behavior or race checkers in compatible builds. Check failure on partial initialization and shutdown. Measure performance separately on release builds under a representative workload. Report spread and the limiting resource.

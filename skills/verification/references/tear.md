@@ -1,0 +1,25 @@
+# Testing with Tear
+
+Check the test commands, lockfile and existing harness. Experiment in a disposable copy. Only add Tear to the project for lasting coverage that warrants a dependency. Use the project's package manager and pin the development dependency (`@anomaly/tear` for TypeScript). Avoid global installs and scaffolding over an existing project.
+
+Read `node_modules/@anomaly/tear/skills/tear/SKILL.md` or run the local `tear skill` (with Bun, `bunx --no-install tear skill`). For technical details, use local help and select the installed version's tag in the [Tear book](https://github.com/anomalyco/tear/tree/v0.4.0/web/book/src/content/docs). Follow the user's scope for stopping and repairs. Report defects found during test-only work. Never mask one with `knownBug` to get a pass.
+
+## Start small
+
+- **Property tests** use the existing runner (`@anomaly/tear/pbt` and its runner adapter in TypeScript). Start with one generator and one rule such as a round trip. Include boundaries and collisions.
+- **Model tests** drive the real implementation through a host. Start fresh each trial with one host, two to four actions, one or two named invariants and about ten steps. Inspect replies and check observable state after each step settles. Track only facts needed to judge the result. Substitute external services at the network boundary.
+- **Overlapping calls** belong in the first pass when production allows them. Declare `concurrency: 2` in the model and verify the host overlaps calls. Check the whole round without assuming reply order. For a queue, count successful claims for one job across both workers. A final owner field alone can hide a double claim.
+- **Task ordering** inside an application needs a host scheduler that controls the relevant tasks. Only then use `--schedule random` or `--schedule pct`. For races between processes, use a system (`*.system.ts`) with controlled messages and time. Verify the interleaving with a trace or coverage label.
+
+TypeScript models require Bun. Run explicit files, for example `tear test tests/queue.tear.ts --runs 200`. Omit `--concurrency` to use the declared width or narrow it for comparison. Expand one dimension per pass. Check which cases ran. For `tear test`, exit 0 means pass, 1 means failure (inspect the cause), 2 is inconclusive and 3 indicates usage or infrastructure trouble. Zero trials prove nothing.
+
+## Reproduce and retain
+
+Prove the check catches the prior defect or a controlled fault in a scratch copy. Inspect and rerun the printed replay command. Confirm the same assertion fails. After fixing the defect or removing the planted bug, replay the same case and rerun exploration. Investigate divergent replays.
+
+- **Property** (`tpbt2_`). Use `PBT_REPLAY` with the original runner and property. Preserve the shrunk input as an explicit example, such as `.example([...])` in TypeScript. Keep the local failure cache private.
+- **Model** (`tpbt1_`). Use `tear test` with the original file, test ID, flags and `--replay` token. Add `--twice` to compare replays. Keep an ordinary regression when reliable. Retain the model and replay when the schedule matters.
+
+For supported TypeScript models, pin the shrunk case **after** verifying the fix. For example, `tear pin FILE TOKEN --id double-claim --kind property --runner bun` records a passing replay in `tear.pins.json`. A `bug` pin expects a failing replay. Export with `tear export --pins`, check with `tear export --pins --check` and run the generated test. Bun exports need `@anomaly/tear/bun/preload` in the test preloads. Confirm the regression still catches the original fault.
+
+Report the revision, tool version, invariant, actual trial and step counts where available, and limits on what was controlled. Keep the seed, minimized case and replay command with the private evidence. Distinguish planted faults from product defects.

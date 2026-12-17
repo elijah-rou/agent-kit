@@ -1,6 +1,6 @@
 ---
 name: verification
-description: Verify code and product changes, reproduce local bugs or test failures, check removals and UI interactions, review pull requests or follow them through CI and landing.
+description: Verify code and product changes, reproduce local bugs, races and test failures, use property tests or deterministic simulation, replay Tear failures, check removals and UI interactions, review pull requests or follow them through CI and landing.
 ---
 
 # Verification
@@ -12,6 +12,10 @@ Start with what the user should be able to observe. For pull requests, including
 Recover decisions across turns. Include earlier commitments still in force, explicit removals, corrections and exclusions. A suggestion stays a suggestion until accepted. For each important promise, identify what would expose a plausible partial implementation. Keep this in working context or an existing plan.
 
 Inspect the implementation and its callers. Reproduce the reported symptom with the original input where safe. When extending an interface, run previously valid inputs that resemble the new syntax against both versions. Preserve their meaning unless the user agreed to a change. Narrow the failure by changing one variable at a time. Use a small disposable prototype when the uncertainty is empirical.
+
+## Choose the smallest check
+
+Use a direct example when it settles the question. For a rule over many inputs, try a property test. When the outcome depends on history, timing or overlap, try a model that varies the order of operations and checks what must hold after each step. Reuse a suitable project harness. Read [Testing with Tear](references/tear.md) when working on Tear tests, replaying a token or exploring inputs or schedules the existing tools cannot cover.
 
 ## Exercise and repair
 

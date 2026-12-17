@@ -92,6 +92,7 @@ test.each([
 	["diagnosis", "object-storage"],
 	["product-design", "feature-shaping"],
 	["product-design", "interaction-design"],
+	["verification", "simulation"],
 	["verification", "tear"],
 ])("%s is shared and links to its %s guide", (skill, reference) => {
 	const root = checkout();

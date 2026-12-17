@@ -30,7 +30,7 @@ The clients choose from six shared skills based on the task. You can ask for the
 
 For example, adding a command to an existing CLI should update the affected exercise. A spelling fix needs only a direct check. A missing skill directory alone never requires adding a harness. [verify-agent-kit](.agents/skills/verify-agent-kit/SKILL.md) belongs only to this repository.
 
-For a request like “Find out why two workers sometimes claim the same job,” verification can explore overlapping calls and replay the smallest failure. When existing checks leave a gap, it can use [Tear](https://github.com/anomalyco/tear) for property tests or deterministic simulation. Tear is optional and belongs in the project that uses it.
+For property tests, model tests, fuzzing and simulation, verification starts with the project's own tools. [Tear](https://github.com/anomalyco/tear) is an optional way to generate and replay cases such as a lost reply followed by a retry. Testing which disk writes survive a crash needs control at the storage layer. Use or extend the project's simulator there. Tear can drive it if that adds useful coverage.
 
 Choose the provider, model and reasoning settings in each client or workstation. Agent Kit ships no model profiles. For another compatible client, point its instructions at [the shared file](instructions/AGENTS.md) and register the six directories in the [skill list](package.json) under `pi.skills`. Keep each directory intact so the linked references resolve. Client-specific extensions and hooks require their own adapters.
 

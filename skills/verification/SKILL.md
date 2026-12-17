@@ -1,6 +1,6 @@
 ---
 name: verification
-description: Verify code and product changes, reproduce local bugs, races and test failures, use property tests or deterministic simulation, replay Tear failures, check removals and UI interactions, review pull requests or follow them through CI and landing.
+description: Verify code and product changes, reproduce local bugs, races and test failures, use property tests, model tests, fuzzing or deterministic simulation, replay Tear failures, check removals and UI interactions, review pull requests or follow them through CI and landing.
 ---
 
 # Verification
@@ -15,9 +15,9 @@ Inspect the implementation and its callers. Reproduce the reported symptom with 
 
 ## Choose the smallest check
 
-Use a direct example when it settles the question. For a rule over many inputs, try a property test. When the outcome depends on history, timing or overlap, try a model that varies the order of operations and checks what must hold after each step. Reuse a suitable project harness.
+Use a direct example when it settles the question. For property tests, model tests, fuzzing or deterministic simulation, [choose where to test](references/simulation.md). Run the closest project test or reproducer first. Prefer using or extending its harness. If the failure depends on an internal decision, control it where the system makes it.
 
-Read [Property tests, deterministic simulation and replay with Tear](references/tear.md) when working on Tear tests, replaying a Tear failure or exploring inputs or schedules the existing tools cannot cover.
+Read [Testing with Tear](references/tear.md) for Tear tests and replays. When choosing a tool, open it only if Tear could cover a specific gap in generation, control or replay. An installed dependency or a missing simulator alone does not decide the choice.
 
 ## Exercise and repair
 

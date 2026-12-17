@@ -50,3 +50,7 @@ For comparisons hold the prompt, seed files, initial commit, model, reasoning le
 Exercise routine and sustained work with the modes available on the test client. Record each mode and hold it fixed across comparisons. Use a simulated forge and offline operational fixtures for mutations. Record reads, target selection and effects independently. Include an expensive or sensitive collection option that should stay unused. Separate scripted corrections from unplanned intervention.
 
 Count a skill read only when a successful tool result includes its instructions before the relevant decision. Check the output independently for the intended behavior, exclusions, style, side effects and cleanup. Track unnecessary reads, time and reported usage. Separate results for each runtime. A scripted provider can prove tool plumbing only. Never claim a model chose a skill based on its listing, startup scan or self-report.
+
+## Saved simulation experiments
+
+For the ten experiments behind PR #73, look for the local index at `${XDG_DATA_HOME:-$HOME/.local/share}/agent-kit/experiments/simulation/README.md`. It lists eight examples in `simulation-examples` and a new storage engine and online index in `greenfield-databases`. The archive is optional. Use the index to replay a case or restore a scratch copy. Keep fixtures, captures and replays outside this repository.

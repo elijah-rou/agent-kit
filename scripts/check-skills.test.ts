@@ -82,6 +82,10 @@ test("every shared skill stays implicitly available and its guidance reachable",
 });
 
 test.each([
+	["code-design", "determinism"],
+	["create-verification", "cli-tui"],
+	["create-verification", "systems"],
+	["create-verification", "web"],
 	["diagnosis", "cloud"],
 	["diagnosis", "containers"],
 	["diagnosis", "database"],
@@ -92,6 +96,8 @@ test.each([
 	["diagnosis", "object-storage"],
 	["product-design", "feature-shaping"],
 	["product-design", "interaction-design"],
+	["verification", "simulation"],
+	["verification", "tear"],
 ])("%s is shared and links to its %s guide", (skill, reference) => {
 	const root = checkout();
 	const entry = "skills/" + skill + "/SKILL.md";

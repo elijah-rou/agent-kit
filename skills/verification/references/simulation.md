@@ -2,6 +2,13 @@
 
 Name one guarantee, a sequence that could break it and an independent way to tell. List the choices the test must control. Inspect the project's tests, replay commands, saved failures, fuzz targets and simulator before choosing a tool.
 
+## Before the first implementation
+
+Trace one operation that could fail partway through. State what a caller may observe on each side of the critical event. For design advice, describe the smallest check. When implementing, exercise the real path and show that the check catches a plausible mistake.
+
+- **Recovery.** Suppose a store promises atomic, durable replacement of two records. Before acknowledgement, recovery may return either complete pair. After success, require the new pair. In a disposable copy, try publishing before the data is durable, then separately try replying before publication is durable. Reopen through normal recovery, make another change and interrupt it again.
+- **A new path with a fallback.** During an online index build, edit rows on both sides of the scan cursor. Compare queries with an independent scan before and after publication. If the index promises less work, count entries visited on a selective query. Force the fallback in a disposable copy. Correct rows alone can hide an index that never serves reads.
+
 ## Starting in an unfamiliar project
 
 1. Pick one costly failure the team has seen or a guarantee a change puts at risk. Trace the operation from caller to effect. Check tests, callers and documentation for the allowed outcomes, including after a timeout or recovery. Flag an ambiguous guarantee before turning it into an assertion.

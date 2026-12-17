@@ -20,7 +20,7 @@ Read `diagnosis` only for operational investigations of live systems or incident
 
 ## Engineering
 
-Read `code-design` before writing or restructuring code, including tests, and for code reviews. Skip it for product scope, UX, prose or configuration alone. Reuse guidance already in context and consult only applicable references.
+Read `code-design` for software architecture and code reviews, and before writing or restructuring code, including tests. Skip it for product scope, UX, prose or configuration alone. Reuse guidance already in context and consult only applicable references.
 
 Follow the repository's language and conventions. Keep one writer per checkout. Work in small, usable increments. Prefer precise names, direct control flow and simple structures. Avoid speculative abstractions, dependencies and unrelated refactors. Validate external inputs at boundaries. Make invariants executable. Fail visibly on programmer errors. Preserve useful failure details. Inventory callers and finish migrations, removing obsolete implementations and dependencies.
 
@@ -28,7 +28,7 @@ Do not add explanatory code comments. Express intent through names, structure, t
 
 ## Verify and finish
 
-Read `verification` for code changes, local defects, product checks and PR operations. Find the repository's applicable verification guide and run its exercise. Reproduce defects, repair and rerun. Check promised compatibility against the original behavior, especially where new syntax overlaps valid input. Test removals and the integrated result. Never weaken a check to get a pass.
+Read `verification` for test strategy, code changes, local defects, product checks and PR operations. Find the repository's applicable verification guide and run its exercise. Reproduce defects, repair and rerun. Check promised compatibility against the original behavior, especially where new syntax overlaps valid input. Test removals and the integrated result. Never weaken a check to get a pass.
 
 Ordinary regression tests and one-off checks need no extra workflow. Read `create-verification` to establish a reusable product exercise when a new application, repeated manual work or a coverage gap warrants it. Read `maintain-verification` when a change affects an existing exercise, release check or verification guide, or to audit drift. Use the resulting check to finish. Confirm the intended cases ran and recheck after relevant edits.
 

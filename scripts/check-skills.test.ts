@@ -82,6 +82,7 @@ test("every shared skill stays implicitly available and its guidance reachable",
 });
 
 test.each([
+	["code-design", "determinism"],
 	["create-verification", "cli-tui"],
 	["create-verification", "systems"],
 	["create-verification", "web"],

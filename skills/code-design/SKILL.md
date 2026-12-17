@@ -1,6 +1,6 @@
 ---
 name: code-design
-description: Apply the project's coding preferences before writing, fixing, restructuring or reviewing source code and tests. Covers control flow, data layout, ownership and deterministic execution. Skip prose and configuration-only edits.
+description: Plan software architecture and apply the project's coding preferences when writing, fixing, restructuring or reviewing source code and tests. Covers control flow, data layout, ownership and deterministic execution. Skip prose and configuration-only edits.
 ---
 
 # Code design
@@ -23,7 +23,7 @@ Start with the repository's idioms and contracts. Where the choice is open, prio
 
 ## Read the applicable reference before designing the change
 
-- [Determinism](references/determinism.md) for time, randomness, replay, concurrent events, retries and simulated I/O faults.
+- [Determinism](references/determinism.md) for time, randomness, replay, interleaved operations, concurrent events, retries, crash recovery and simulated I/O faults.
 - [Manual memory](references/manual-memory.md) for C, C++, Odin, Zig or allocator work.
 - [Rust ownership](references/rust-memory.md) for borrowing, sharing and unsafe code.
 - [Simplification](references/laziness-protocol.md) when refactoring or introducing an abstraction.

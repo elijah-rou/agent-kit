@@ -22,13 +22,15 @@ The clients choose from six shared skills based on the task. You can ask for the
 | Skill | When it helps |
 | --- | --- |
 | [product-design](skills/product-design/SKILL.md) | Deciding whether to build something, shaping the smallest useful change or working out how an interaction should look and feel. Discussion alone creates no files or review steps. |
-| [code-design](skills/code-design/SKILL.md) | Writing or restructuring code and reviewing code design. Covers invariants, direct control flow, data layout, deterministic execution, ownership and simplification. |
+| [code-design](skills/code-design/SKILL.md) | Designing software, writing or restructuring code and reviewing implementations. Covers invariants, direct control flow, data layout, deterministic execution, ownership and simplification. |
 | [diagnosis](skills/diagnosis/SKILL.md) | Investigating a live fault or past incident across Linux and bare metal, containers, Kubernetes, AWS and GCP, networks, S3-compatible storage and databases. Works without a repository. |
-| [verification](skills/verification/SKILL.md) | Reproducing a local defect, checking code and product behavior, testing removal, recovering from interruption or following a PR through review. |
+| [verification](skills/verification/SKILL.md) | Choosing a test strategy, reproducing a local defect, checking code and product behavior, testing removal, recovering from interruption or following a PR through review. |
 | [create-verification](skills/create-verification/SKILL.md) | Creating a repeatable exercise for an important path that existing checks cannot cover. |
 | [maintain-verification](skills/maintain-verification/SKILL.md) | Keeping existing checks and guides current as features change, and distinguishing stale tests from a product defect. |
 
 For example, adding a command to an existing CLI should update the affected exercise. A spelling fix needs only a direct check. A missing skill directory alone never requires adding a harness. [verify-agent-kit](.agents/skills/verify-agent-kit/SKILL.md) belongs only to this repository.
+
+“How should we [design](skills/code-design/SKILL.md#read-the-applicable-reference-before-designing-the-change) and [test](skills/verification/SKILL.md#choose-the-smallest-check) our first storage engine?” Check whether both values in an update fit in one atomic write. Work out which versions a caller can read if power fails just before or after success. Reopen the store and write again.
 
 “This service has no simulator. [Where should we start?](skills/verification/SKILL.md#choose-the-smallest-check)” Pick one guarantee and run the nearest existing test. A controllable clock may be enough to check an expiry. [Tear](https://github.com/anomalyco/tear) can explore histories such as replacing, removing and recreating an entry. Keep a small regression in the project's runner when it reproduces the failure. For deeper control, such as ordering disk writes across a crash, use or extend the system's own simulator. Tear stays optional.
 

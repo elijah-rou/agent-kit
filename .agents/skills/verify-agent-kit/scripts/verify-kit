@@ -58,7 +58,7 @@ def drive(source, root, scratch):
 
     cli = root / "agentic/bin/agentic"
     usage = run(cli, "--help")
-    for name in ["baseline", "rulesets", "verify", "watch-pr", "pr-feedback"]:
+    for name in ["baseline", "rulesets", "verify", "watch-pr", "pr-feedback", "workspace"]:
         require(name in usage and "usage" in run(cli, name, "--help").lower(), name)
     run(cli, "watch-pr", "7", expected=2)
     run(cli, "verify", "ready", "7", expected=2)

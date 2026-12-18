@@ -14,7 +14,9 @@ For stale local evidence, `agentic verify status PR` shows the last recorded hea
 
 Inspect the full diff against the intended base and check for unrelated changes, stale instructions, private data and unsafe defaults. Preserve other writers' work. Fetch and check the remote tip and existing PRs for this branch. Validate the exact commit. For a public repository also scan commit identities and messages with `python3 <skill>/scripts/scan-public-safety --commits origin/main..HEAD --known origin/main`, substituting the actual default branch. Never bypass hooks, change an identity, rewrite published history or omit a finding to get a pass.
 
-Update the intended PR in place. Describe the problem, concrete change, tradeoffs, decisive checks with revision and result, remaining risks and recovery. Read back the base, head and resulting PR. After a timeout or interruption, check whether the push, creation, reply or merge already happened before attempting another write.
+Follow the destination's conventions. Keep relevant native regressions and requested evidence such as a screenshot. Check for accidental private scripts, fixtures, dependencies, agent instructions and links in the diff and PR body. Confirm the project's build and tests remain independent of the workspace.
+
+Update the intended PR in place. Follow the project's template. Describe the user impact, tradeoffs, checks and results, remaining risks and recovery at the level maintainers need. Keep detailed receipts, local paths and agent workflow notes private. State limits that affect confidence. Read back the base, head and resulting PR. After a timeout or interruption, check whether the push, creation, reply or merge already happened before attempting another write.
 
 ## Maintain
 

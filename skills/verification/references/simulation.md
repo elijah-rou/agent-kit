@@ -2,6 +2,8 @@
 
 Name one guarantee, a sequence that could break it and an independent way to tell. List the choices the test must control. Inspect the project's tests, replay commands, saved failures, fuzz targets and simulator before choosing a tool.
 
+Use the private workspace to try multiple approaches. Run a fuzzer against the parser and a model against the operations it produces, for example. Keep drivers, curated corpora, seeds, schedules, tool versions and replay commands together under `experiments/` in workspace Git. Preserve useful negative results and what a run could not reach. Isolate mutable runs and keep raw captures local. If instrumentation requires edits, apply them in a disposable copy and retain the adapter or patch privately.
+
 ## Before the first implementation
 
 Trace one operation that could fail partway through. State what a caller may observe on each side of the critical event. For design advice, describe the smallest check. When implementing, exercise the real path and show that the check catches a plausible mistake.
@@ -14,7 +16,7 @@ Trace one operation that could fail partway through. State what a caller may obs
 1. Pick one costly failure the team has seen or a guarantee a change puts at risk. Trace the operation from caller to effect. Check tests, callers and documentation for the allowed outcomes, including after a timeout or recovery. Flag an ambiguous guarantee before turning it into an assertion.
 2. Run the project's usual command. Confirm the runtime and which tests ran. Look for controls the project already has, such as fake time, a test transport or a replaceable device. If there is no relevant test, exercise the smallest real entry point.
 3. Reproduce one failure or plant a fault in a disposable copy. If the event occurs and the test passes, inspect what it observes and asserts. If the test cannot reach the event, control the smallest missing decision. If many histories remain plausible, try generating them in isolation.
-4. Replay the smallest case in the project's runner when possible. For a fix, keep the regression that fails before and passes after. For advice, report the evidence and leave the checkout alone. Propose lasting tooling only for a remaining gap. Show which extra cases it reaches, how to replay one and what it costs to run and maintain.
+4. Replay the smallest case in the project's runner when possible. For a fix, keep the regression that fails before and passes after. For advice, report the evidence and leave the checkout alone. Keep the exploration available privately even when the native test covers the discovered bug.
 
 For example, a cache promised 100 ms from the latest write. Its read and removal tests passed. A native timer test caught an old expiry deleting a replacement. After that fix, Tear found another path in a disposable copy. Write, wait 1 ms, remove, recreate, then wait 99 ms. The first timer deleted the new entry a millisecond early. Both regressions ran with the project's own clock controls.
 
@@ -34,7 +36,7 @@ Combine these where useful. A fuzzer can generate a history, a simulator can sch
 - **Existing harness.** Replay its closest case. Extend the workload, fault choices or assertions there if possible. Keep its scheduler, corpus and replay format. A ring buffer fuzzer that checks only length can miss an overwrite returning the wrong item. Compare reads with an independent queue.
 - **The driver has enough control.** Public operations may suffice. A supported host may also expose the exact task or message ordering at risk. Tear can handle the test on its own if it can generate the relevant cases, force that order when needed, observe the result and replay a failure. Prove the smallest case in disposable state before adopting it.
 - **An internal choice is missing.** If the driver cannot select which pending block reaches storage first, extend the project's simulator or build a test adapter at the storage interface. Let the real implementation issue requests. Give the test control over when they complete and which effects survive a crash. If the required change exceeds scope, identify the missing control and limit the claim.
-- **Both layers help.** An outer driver can generate client histories while the simulator owns internal scheduling. Give each decision one owner. Preserve both the input and the internal trace so one command can replay the failure. Skip the extra driver when the simulator already covers both.
+- **Both layers help.** An outer driver can generate client histories while the simulator owns internal scheduling. Give each decision one owner. Preserve both the input and the internal trace so one command can replay the failure.
 
 ## Prove the boundary
 

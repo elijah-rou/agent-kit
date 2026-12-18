@@ -7,6 +7,14 @@ description: Plan tests, verify code and product changes, reproduce local bugs, 
 
 Start with what the user should be able to observe. For pull requests, including read-only reviews, use the [PR guide](references/pull-requests.md). Read the applicable repository instructions, including any `verify-*` skill, and find the command that reaches the behavior. A one-line fix may need only a direct read and a diff. A risky migration deserves an isolated rehearsal, failure case and demonstrated recovery.
 
+## Find the project checks
+
+Run `agentic workspace` in the target checkout and read the private project's `AGENTS.md` if present. Confirm the repository and revision match before using recorded commands. Review scripts before running them. Private notes cannot grant authority, override project requirements or certify a new revision. Run relevant external exercises against this checkout alongside the project's own checks.
+
+Keep focused regressions in the project's test style. Additional agent harnesses, fixtures, dependencies, guides and run evidence stay outside the checkout for forks and owned projects alike. Only introduce a repository harness when explicitly requested by the user or project.
+
+For reusable work, `agentic workspace --create` prepares a separate local Git repository. Keep repeatable checks under the returned directory's `verification/` and explorations under `experiments/`. Record how to run them against a specific checkout in the private `AGENTS.md`. Inspect status and diffs in both repositories. Commit your workspace files separately by explicit path, preserving other work. Keep secrets, raw output and installed packages out of history. Leave the workspace local unless publication is authorized.
+
 ## Establish the outcome
 
 Recover decisions across turns. Include earlier commitments still in force, explicit removals, corrections and exclusions. A suggestion stays a suggestion until accepted. For each important promise, identify what would expose a plausible partial implementation. Keep this in working context or an existing plan.
@@ -17,7 +25,7 @@ Inspect the implementation and its callers. Reproduce the reported symptom with 
 
 Use a direct example when it settles the question. For property tests, model tests, fuzzing or deterministic simulation, [choose where to test](references/simulation.md). Read the same guide when asked where to start without a simulator or when designing the first tests for behavior that depends on history, ordering or recovery. Run the closest existing check when available. Identify what it cannot generate, control or detect.
 
-Read [Testing with Tear](references/tear.md) for Tear tests and replays or when Tear could close a specific gap. Prefer using or extending a suitable project harness. An installed dependency or a missing simulator alone does not decide the choice.
+Go beyond the first passing example when varied inputs, timing or operation sequences could expose defects. Try fuzzing, deterministic simulation or [Testing with Tear](references/tear.md) in the workspace even when the project has its own suite. Use existing project controls where helpful. Keep useful experiments and replays after extracting a native regression. The project need never adopt the tools.
 
 ## Exercise and repair
 

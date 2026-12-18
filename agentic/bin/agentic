@@ -2,7 +2,7 @@
 import { join } from "node:path";
 
 const [tool, ...args] = process.argv.slice(2);
-const tools = ["verify", "watch-pr", "pr-feedback", "baseline", "rulesets"];
+const tools = ["verify", "watch-pr", "pr-feedback", "baseline", "rulesets", "workspace"];
 if (!tools.includes(tool)) {
 	console.error("Usage: agentic " + tools.join(" | ") + " [args]");
 	process.exit(tool === "--help" || tool === "-h" ? 0 : 2);

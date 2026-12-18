@@ -36,7 +36,7 @@ const patterns = POLICY_PATHS.map(path => {
 
 export const KIT_POLICY = [
 	"AGENTS.md", "scripts/validate", "scripts/check-skills.ts", "scripts/check-public-safety",
-	".agents/skills/verify-agent-kit/scripts/verify-kit",
+	".agents/skills/verify-agent-kit/scripts/verify-kit", "agentic/tools/workspace/cli.ts",
 ];
 
 export function policyFiles(files: string[], kit = false) {

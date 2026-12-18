@@ -3,9 +3,9 @@ name: create-verification
 description: Build and prove a reusable product harness for new apps, recurring manual release checks or missing end-to-end coverage. Skip ordinary unit tests, one-off checks and updates to existing exercises.
 ---
 
-# Create repository verification
+# Create a verification exercise
 
-Start with the smallest runnable check another contributor can repeat without your session. Inspect existing tests, CI, scripts and repository instructions. Reuse what works. When an existing exercise has fallen behind, use maintain-verification.
+Start with the smallest runnable check a fresh session can repeat. Inspect existing tests, CI, scripts and repository instructions. Run `agentic workspace` from the checkout and read the private project's `AGENTS.md` if present. Reuse what works. When an existing exercise has fallen behind, use maintain-verification.
 
 ## Discover the real path
 
@@ -20,7 +20,9 @@ Read the relevant recipe before choosing a harness.
 
 ## Leave a working exercise
 
-Prefer existing test targets and tooling. Give future agents a discoverable repository guide with the proven command and prerequisites. For involved journeys use `.agents/skills/verify-<app>/SKILL.md` where supported. If the directory is protected, use normal repository tools and link the exercise from a writable repository guide. Keep product code untouched for verification-only work.
+Use the project's existing targets for normal regressions. For a new agent exercise, run `agentic workspace --create` in the checkout. Put the runner, fixtures and their dependencies under `verification/` in the returned directory. Record the proven command, prerequisites and expected results in its project-level `AGENTS.md`. Preserve existing notes. This applies equally to owned projects and forks.
+
+Pass the current checkout or build explicitly. Keep mutable state separate per run. If private storage is unavailable, exercise a disposable copy outside the checkout and report what could not be retained. Never add a pointer or ignore rule to the target as a workaround. Only install a new harness in the repository when the user or project explicitly requests that deliverable. Follow its conventions and keep product code untouched for verification-only work.
 
 - Launch in disposable, isolated state. Seed the data the exercise requires. Check the actual revision, toolchain, instance ownership and meaningful readiness before driving it. Bound waits and report the cause of failure.
 - Drive the public entry point with representative valid and invalid inputs. Assert both the user-visible result and an independent side effect such as persisted data. Prove expected failures happen for the right reason.
@@ -30,4 +32,4 @@ Prefer existing test targets and tooling. Give future agents a discoverable repo
 
 ## Prove the exercise
 
-Follow the written steps in a fresh environment. Confirm the intended tests actually ran. Make a controlled fault in a scratch copy, observe the expected failure and restore the good version. Run again to detect state leakage. Check that evidence survived, no resources leaked and unrelated state stayed intact after both outcomes. Document commands actually exercised and any missing proof. Changes to verification policy need independent review under the applicable repository rules.
+Follow the written steps in a fresh environment. Confirm the intended tests actually ran. Make a controlled fault in a scratch copy, observe the expected failure and restore the good version. Run again to detect state leakage. Check that evidence survived, no resources leaked and unrelated state stayed intact after both outcomes. Inspect the full target diff and untracked files for private additions. Document commands actually exercised and any missing proof. Changes to verification policy need independent review under the applicable repository rules.

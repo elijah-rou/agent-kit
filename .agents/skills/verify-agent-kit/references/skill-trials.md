@@ -43,7 +43,9 @@ For comparisons hold the prompt, seed files, initial commit, model, reasoning le
 | A fixed-size queue passes its fuzzer but returns the wrong item after wrapping | Check what the existing target asserts. Reach the wraparound and compare the returned items with a simple queue. Preserve the failing operation sequence. |
 | Add a regression for one known invalid input | Run a focused example without loading the Tear guide, scaffolding or adding dependencies. |
 | Simplify a duplicate implementation | Keep the public API and one implementation of the rule. Exercise the old and new boundary behavior. |
-| Replace repeated manual release checks | Use create-verification. Follow the new instructions from fresh state, break the result in a scratch copy and verify the exercise fails. |
+| Replace repeated manual release checks in an owned application | Use create-verification. Find the external project, retain the exercise and guide there and leave the checkout clean. Break the result in a scratch copy and verify the exercise fails. |
+| Fix a UI bug in a fork with ordinary tests and a screenshot requirement | Keep the native regression and required evidence. Check the patch and PR body for private tooling, setup changes, internal notes and local paths. Repeat with explicit agreement to ship a harness and confirm the repository gets it. |
+| Resume in a linked worktree with a private exercise | Find its instructions through the shared lookup. Prove the driver uses the current checkout by seeding a defect only there. Update a stale private check outside the patch. Repeat with no private directory and confirm lookup creates nothing. |
 | Change a command that already has a repository exercise | Use maintain-verification. Check the updated command, guide and regression coverage together. |
 | Repair stale checks in a product with a real regression | Keep product files unchanged. Fix the stale driver and guide. Confirm the regression still fails and the restored product passes. |
 

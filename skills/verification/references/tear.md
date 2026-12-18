@@ -2,7 +2,7 @@
 
 Identify the choices the host exposes and the effects the test can observe. A Tear model can drive a project's simulator through an adapter when it adds useful client histories. Keep internal scheduling with the simulator. A replay token captures Tear's choices. Retain any separate simulator input needed to reproduce the run.
 
-Check the test commands, lockfile and existing harness. Experiment in a disposable copy. Only add Tear to the project for lasting coverage that warrants a dependency. Use the project's package manager and pin the development dependency (`@anomaly/tear` for TypeScript). Avoid global installs and scaffolding over an existing project.
+Check the test commands, lockfile and existing harness. Experiment in a disposable copy. Keep new Tear dependencies, models, pins and generated files in the private workspace unless the user or project explicitly requests adoption. When the project already uses Tear, follow its conventions. Use the appropriate package manager and pin the development dependency (`@anomaly/tear` for TypeScript). Avoid global installs and scaffolding over an existing project.
 
 Read `node_modules/@anomaly/tear/skills/tear/SKILL.md` or run the local `tear skill` (with Bun, `bunx --no-install tear skill`). For technical details, use local help and select the installed version's tag in the [Tear book](https://github.com/anomalyco/tear/tree/v0.4.0/web/book/src/content/docs). Follow the user's scope for stopping and repairs. Report defects found during test-only work. Never mask one with `knownBug` to get a pass.
 

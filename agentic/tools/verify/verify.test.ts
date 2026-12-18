@@ -262,6 +262,8 @@ test("nested calls see the whole revision regardless of Git display settings", (
 test("only the kit's own root rules and verification drivers are policy", () => {
 	const f = fixture();
 	writeFileSync(join(f.repo, "AGENTS.md"), "project rules");
+	mkdirSync(join(f.repo, "agentic/tools/workspace"), { recursive: true });
+	writeFileSync(join(f.repo, "agentic/tools/workspace/cli.ts"), "ordinary");
 	const ordinary = f.commit("project guidance");
 	f.view({ headRefOid: ordinary });
 	expect(f.submit(ordinary).status).toBe(0);
@@ -269,7 +271,7 @@ test("only the kit's own root rules and verification drivers are policy", () => 
 	writeFileSync(join(f.repo, ".agents/skills/verify-agent-kit/SKILL.md"), "trusted");
 	let base = f.commit("identify the kit");
 	mkdirSync(join(f.repo, "scripts"));
-	for (const path of ["AGENTS.md", "scripts/validate", "scripts/check-skills.ts", ".agents/skills/verify-agent-kit/scripts/verify-kit"]) {
+	for (const path of ["AGENTS.md", "scripts/validate", "scripts/check-skills.ts", ".agents/skills/verify-agent-kit/scripts/verify-kit", "agentic/tools/workspace/cli.ts"]) {
 		writeFileSync(join(f.repo, path), "changed");
 		const head = f.commit("change " + path);
 		f.view({ headRefOid: head, baseRefOid: base });

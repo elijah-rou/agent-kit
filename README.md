@@ -25,8 +25,8 @@ The clients choose from six shared skills based on the task. You can ask for the
 | [code-design](skills/code-design/SKILL.md) | Designing software, writing or restructuring code and reviewing implementations. Covers invariants, direct control flow, data layout, deterministic execution, ownership and simplification. |
 | [diagnosis](skills/diagnosis/SKILL.md) | Investigating a live fault or past incident across Linux and bare metal, containers, Kubernetes, AWS and GCP, networks, S3-compatible storage and databases. Works without a repository. |
 | [verification](skills/verification/SKILL.md) | Choosing a test strategy, reproducing a local defect, checking code and product behavior, testing removal, recovering from interruption or following a PR through review. |
-| [create-verification](skills/create-verification/SKILL.md) | Creating a repeatable exercise for an important path that existing checks cannot cover. |
-| [maintain-verification](skills/maintain-verification/SKILL.md) | Keeping existing checks and guides current as features change, and distinguishing stale tests from a product defect. |
+| [create-verification](skills/create-verification/SKILL.md) | Creating a repeatable exercise outside the checkout by default when existing checks cannot cover an important path. |
+| [maintain-verification](skills/maintain-verification/SKILL.md) | Keeping project and private exercises current where they live, and distinguishing stale tests from a product defect. |
 
 For example, adding a command to an existing CLI should update the affected exercise. A spelling fix needs only a direct check. A missing skill directory alone never requires adding a harness. [verify-agent-kit](.agents/skills/verify-agent-kit/SKILL.md) belongs only to this repository.
 
@@ -43,12 +43,23 @@ Choose the provider, model and reasoning settings in each client or workstation.
 
 When upgrading, replace only resources owned by the previous setup. Remove obsolete managed roles, skill links, hooks, jobs and package entries. Preserve unrelated settings, credentials, sessions and recovery copies. Confirm the actual loaded resources in a fresh session before using them.
 
+## Private project workspace
+
+Agent Kit keeps project knowledge and additional verification tools outside the target checkout, including for repositories you own. From any directory in a checkout, `agentic workspace` prints the absolute project path without creating it. The shared instructions tell agents to read that directory's `AGENTS.md` when present. Discovery requires no file in the target or client support for instructions above the Git root.
+
+Use `agentic workspace --create` when there is something to save. For a GitHub project the path is `~/Projects/agent-workspace/projects/github.com/owner/repo`. A configured `upstream` takes precedence over `origin`. Standard GitHub SSH and HTTPS URLs share one location. Other network URLs use a hash of the URL. Local repositories use a hash of the common Git directory so linked worktrees share notes. Check the selected path after changing remotes. No contents are loaded or executed by the command.
+
+Keep proven instructions and project-specific observations in the private `AGENTS.md`. Keep additional drivers, fixtures and dependencies under `verification/` beside it. Pass the current checkout explicitly and isolate each run's state. Leave ordinary one-off checks disposable. The workspace root must be private to your account. The command refuses linked destinations and paths inside Git checkouts. If lookup fails, use private temporary storage outside the project.
+
+For example, a keyboard fix can ship with a regression in the existing suite and a screenshot requested by the project. Run an extra simulated client from the workspace and summarize the relevant result in the PR. Maintain existing project checks in place. Add a new verification system to the product only when the user or project explicitly requests it.
+
 ## Operational tools
 
 Put `agentic/bin` on PATH with Bun and Git. GitHub commands need an authenticated `gh`. There are no package dependencies to install.
 
 | Command | Purpose |
 | --- | --- |
+| `agentic workspace [--create]` | Locate private project context. Only `--create` makes directories. |
 | `agentic baseline audit DIR` | Inspect a repository. Explicit `apply` refuses linked destination directories and preserves existing project instructions, including Pi fallbacks. |
 | `agentic rulesets plan OWNER/REPO` | Inspect default-branch protections. An explicitly authorized `apply` can create a missing baseline. It leaves existing protections intact. |
 | `agentic pr-feedback PR --repo OWNER/REPO` | Read checks, threads, annotations and retrieval gaps. |

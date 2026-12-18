@@ -5,7 +5,7 @@ description: Audit or update an existing product harness, release check or verif
 
 # Maintain verification
 
-Run `agentic workspace` from the checkout and read the private project's `AGENTS.md` if present. Compare with the intended base to distinguish existing project checks from tooling added on a working branch. Keep affected project tests and their instructions current in the product patch. Maintain private exercises and notes in the external workspace, including for projects we own. Keep new agent infrastructure there unless the user or project explicitly requests it in the repository. Preserve existing work when ownership is unclear.
+Run `agentic workspace` from the checkout and read the private project's `AGENTS.md` if present. Compare with the intended base to distinguish existing project checks from tooling added on a working branch. Keep affected project tests and their instructions current in the product patch. Maintain private exercises, experiments and notes in the workspace's separate Git history, including for projects we own. Preserve prior cases and replay commands across tasks. Keep new agent infrastructure there unless the user or project explicitly requests it in the repository. Preserve existing work when ownership is unclear.
 
 For an audit, respect its requested edit scope. A verification-only repair leaves product behavior untouched. If a required file is protected, respect that boundary. Verify the intended edit in a disposable copy if possible, preserve a usable patch and report the unapplied work.
 

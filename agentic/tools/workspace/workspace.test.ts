@@ -70,6 +70,55 @@ test("no remote shares context only within the same Git repository", () => {
 	expect(lookup(repo)).not.toBe(lookup(other));
 });
 
+test("version guides, exercises and dependency pins together without touching product history or committing outputs", () => {
+	const { home, repo, root, git, lookup, workspace } = fixture();
+	git(repo, "remote", "add", "origin", "https://github.com/target/evidence.git");
+	const original = git(repo, "rev-parse", "HEAD");
+	const project = lookup(repo);
+	mkdirSync(project, { recursive: true, mode: 0o700 });
+	writeFileSync(join(project, "AGENTS.md"), "Release steps");
+	expect(lookup(repo)).toBe(project);
+	expect(existsSync(join(root, ".git"))).toBe(false);
+	expect(lookup(repo, "--create")).toBe(project);
+	expect(git(project, "rev-parse", "--show-toplevel")).toBe(root);
+	expect(git(root, "remote")).toBe("");
+	expect(git(root, "ls-files")).toBe("");
+	expect(workspace(root, "--create").status).toBe(1);
+	for (const path of ["verification", "experiments", "evidence", "experiments/node_modules"]) mkdirSync(join(project, path));
+	for (const path of ["verification/run", "experiments/model.ts", "experiments/bun.lock", "experiments/package.json",
+		"evidence/run.json", ".env", "experiments/node_modules/installed", "debug.log"]) writeFileSync(join(project, path), "fixture");
+	expect(git(project, "ls-files", "-o", "--exclude-standard", "--", ".").split("\n")).toEqual([
+		"AGENTS.md", "experiments/bun.lock", "experiments/model.ts", "experiments/package.json", "verification/run",
+	]);
+	git(root, "add", "--", ".gitignore", "projects");
+	git(root, "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-qm", "Save experiment");
+	const version = git(root, "rev-parse", "HEAD");
+	const privateTree = join(home, "private-tree");
+	git(root, "worktree", "add", "-q", "--detach", privateTree);
+	expect(workspace(privateTree, "--create").status).toBe(1);
+	writeFileSync(join(root, ".gitignore"), "custom\n");
+	expect(lookup(repo, "--create")).toBe(project);
+	expect(readFileSync(join(root, ".gitignore"), "utf8")).toBe("custom\n");
+	expect(git(root, "rev-parse", "HEAD")).toBe(version);
+	expect(git(project, "show", "HEAD:./AGENTS.md")).toBe("Release steps");
+	expect(git(repo, "rev-parse", "HEAD")).toBe(original);
+	expect(git(repo, "status", "--porcelain", "--ignored")).toBe("");
+});
+
+test("only a standalone repository at the workspace root can own project files", () => {
+	const { repo, root, git, lookup, workspace } = fixture();
+	mkdirSync(root, { mode: 0o700 });
+	symlinkSync(join(repo, ".git"), join(root, ".git"));
+	expect(workspace(repo, "--create").status).toBe(1);
+	rmSync(join(root, ".git"));
+	git(repo, "worktree", "add", "-q", "--detach", root);
+	expect(workspace(repo, "--create").status).toBe(1);
+	git(repo, "worktree", "remove", root);
+	const path = lookup(repo, "--create");
+	git(path, "init", "-q");
+	expect(workspace(repo).status).toBe(1);
+});
+
 test("remote text cannot supply directories or disclose credentials", () => {
 	const { root, repo, git, lookup } = fixture();
 	git(repo, "remote", "add", "origin", "https://private-value@example.invalid/team/app.git");
@@ -120,7 +169,7 @@ test("reject ambiguous destinations before writing or returning a path", () => {
 test("existing private context cannot redirect discovery into the product", () => {
 	const { repo, lookup, workspace } = fixture();
 	const project = lookup(repo, "--create");
-	for (const name of ["AGENTS.md", "verification"]) {
+	for (const name of ["AGENTS.md", "verification", "experiments"]) {
 		const path = join(project, name);
 		symlinkSync(repo, path);
 		expect(workspace(repo).status).toBe(1);

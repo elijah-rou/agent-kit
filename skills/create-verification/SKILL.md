@@ -20,7 +20,7 @@ Read the relevant recipe before choosing a harness.
 
 ## Leave a working exercise
 
-Use the project's existing targets for normal regressions. For a new agent exercise, run `agentic workspace --create` in the checkout. Put the runner, fixtures and their dependencies under `verification/` in the returned directory. Record the proven command, prerequisites and expected results in its project-level `AGENTS.md`. Preserve existing notes. This applies equally to owned projects and forks.
+Use the project's existing targets for normal regressions. For a new agent exercise, run `agentic workspace --create` in the checkout. Put the runner and fixtures under `verification/` in the returned directory. Keep exploratory models, fuzzers and simulators under `experiments/`. Record the proven command, prerequisites and expected results in its project-level `AGENTS.md`. Preserve existing notes. Commit the reusable files and dependency pins to the private workspace's own Git history. This applies equally to owned projects and forks.
 
 Pass the current checkout or build explicitly. Keep mutable state separate per run. If private storage is unavailable, exercise a disposable copy outside the checkout and report what could not be retained. Never add a pointer or ignore rule to the target as a workaround. Only install a new harness in the repository when the user or project explicitly requests that deliverable. Follow its conventions and keep product code untouched for verification-only work.
 
